@@ -161,6 +161,44 @@ Regenerate after any Clay bump; do not hand-edit:
 nix develop -c ./tools/gen_layout_spec.sh
 ```
 
+## The burl #190 answer: 0 pixels, and don't adopt it
+
+```
+nix develop -c crystal run examples/burl_settings_diff.cr
+```
+
+burl ticket [#190](https://todo.sr.ht/~ninjapanzer/burl/190) is what
+scoped this work, and it asked for a number rather than an opinion.
+
+**The number is 0.** Clay reproduces burl's settings-panel control
+geometry exactly — all seven controls and the form block, integer pixel
+values, zero delta on every coordinate. Measured against a clean
+baseline: burl's `verify-render` passes 169 of 169 scenarios reporting
+`0 pixel(s) differ` on this machine, so the goldens reproduce
+byte-exactly and the number is interpretable.
+
+**The 0 is standing on a coincidence.** burl centres controls with
+integer floor division; Clay centres with float division. Those agree
+only when `ROW_H - CONTROL_H` is even. It is 26 − 22 = 4, and nobody
+chose that. Verified by mutation: make it odd and all seven controls
+shift half a pixel, which at `MAX_DIFF_PIXELS=0` re-records every golden
+containing the panel.
+
+**The recommendation is still #190's option 3** — give burl's pane
+rectangles one owner, no Clay. The 0 argues *against* adoption rather
+than for it: the panel that scored 0 is the panel that did not need a
+layout engine, because its geometry is `x + row * 26 + 2`. Surfaces
+where Clay would earn its dependency are the ones with real constraint
+solving, and those are exactly the ones whose rounding would *not*
+reproduce hand-written integer pixel math. Value and cost are perfectly
+correlated, and #190's actual bug is **duplicated** geometry — three
+call sites recomputing the same arithmetic — which a layout engine does
+not fix unless they are rewritten to query it, which is option 3 with a
+4,393-line C dependency attached.
+
+That conclusion was named in advance as a legitimate outcome of this
+work rather than a failure of it. The shard exists and works either way.
+
 ## License
 
 MIT for this binding. Clay itself is zlib.
