@@ -1,0 +1,23 @@
+name: clay-cr
+version: 0.1.0
+
+authors:
+  - Paul Scarrone <paul@scarrone.co>
+
+description: >
+  Crystal bindings to Clay (github.com/nicbarker/clay), a renderer-agnostic
+  2D UI layout library in C. Clay computes a layout and emits a list of
+  render commands -- rectangles, text, borders, images, scissor regions --
+  and the caller draws them, so this shard brings layout and no drawing at
+  all. Named after raylib-cr, whose role it mirrors: a thin binding to a C
+  library, not a framework over one.
+
+  The binding problem this shard exists to solve: Clay's ergonomic API is C
+  macros with block syntax, which Crystal's FFI cannot use. The macros are
+  syntactic sugar over callable functions (element open/configure/close),
+  so the work is binding those and rebuilding the nesting in Crystal, where
+  blocks are a natural fit.
+
+crystal: ">= 1.14.0"
+
+license: MIT

@@ -1,0 +1,11 @@
+/lib/
+/bin/
+/.shards/
+*.dwarf
+
+# The working-notes database and its SQLite sidecars. Personal notes, not
+# a checked-in artifact -- the same call burl makes about its own
+# `burl.burl` being reachable over MCP rather than committed.
+*.burl
+*.burl-shm
+*.burl-wal
