@@ -72,24 +72,65 @@ void          Clay_SetMeasureTextFunction(fn, void *userData)
 void          Clay_BeginLayout(void)
 Clay_RenderCommandArray Clay_EndLayout(void)
 void          Clay__OpenElement(void)
-void          Clay__ConfigureOpenElement(const Clay_ElementDeclaration config)
+void          Clay__ConfigureOpenElementPtr(const Clay_ElementDeclaration *config)
 void          Clay__CloseElement(void)
 void          Clay__OpenTextElement(Clay_String text, Clay_TextElementConfig *textConfig)
 Clay_ElementId Clay__HashString(...)
+Clay_TextElementConfig *Clay__StoreTextElementConfig(Clay_TextElementConfig config)
 ```
 
-**The four nesting functions carry Clay's double-underscore
-"implementation detail" convention and are `CLAY_DLL_EXPORT`ed anyway**,
-because bindings are what they exist for. Accepted knowingly: this
-binding depends on a surface whose own name says it may move without
-that counting as a public break. Item 1 is what makes that survivable —
-and `Clay__OpenElementWithId`'s appearance on `main` is the proof that
-it does move.
+`Clay__StoreTextElementConfig` (`ext/clay.h:923`) was **added to this
+list on 2026-08-23**, during implementation, because without it the
+`Clay__OpenTextElement` listed above it is unusable: that function takes
+a `Clay_TextElementConfig *` which must stay valid until
+`Clay_EndLayout`, and a pointer to a Crystal stack value dangles the
+moment the frame continues. It is what Clay's own `CLAY_TEXT_CONFIG`
+macro (`:56`) expands to. The original list was assembled by reading
+signatures; this omission only surfaced once something had to actually
+run.
 
-`Clay__ConfigureOpenElement` takes `Clay_ElementDeclaration` **by
-value**, so the whole declaration struct crosses the boundary by copy.
-That is the single largest struct in the binding and the most likely
-place for item 7 to bite.
+**The nesting functions carry Clay's double-underscore "implementation
+detail" convention and are `CLAY_DLL_EXPORT`ed anyway**, because
+bindings are what they exist for. Accepted knowingly: this binding
+depends on a surface whose own name says it may move without that
+counting as a public break. Item 1 is what makes that survivable — and
+`Clay__OpenElementWithId`'s appearance on `main` is the proof that it
+does move.
+
+#### Amendment, 2026-08-23: configure by pointer, not by value
+
+**As first written this item named `Clay__ConfigureOpenElement`, which
+takes `Clay_ElementDeclaration` by value.** The binding uses
+`Clay__ConfigureOpenElementPtr` instead:
+
+```c
+CLAY_DLL_EXPORT void Clay__ConfigureOpenElement(const Clay_ElementDeclaration config);
+CLAY_DLL_EXPORT void Clay__ConfigureOpenElementPtr(const Clay_ElementDeclaration *config);
+```
+
+Both are at `clay.h:918-919` **in the pinned tag** — the pointer form is
+not a `main`-only convenience, and the original draft of this ADR simply
+missed it.
+
+The reason to prefer it is item 7's, measured rather than assumed:
+`Clay_ElementDeclaration` is **208 bytes** on x86_64-linux (compiled,
+not counted by hand). Passing 208 bytes by value is the largest ABI
+commitment in the binding, and large-struct-by-value is the corner where
+a host language's FFI is least likely to agree with the platform C ABI
+— which is to say it is *exactly* the raylib-cr failure that item 7
+exists to catch, and the one that presents as corruption at runtime
+rather than as a build error. The pointer form reduces that crossing to
+8 bytes and moves the struct's layout entirely inside Crystal's control.
+
+**Cost, stated plainly:** the binding now depends on **six**
+`Clay__`-prefixed functions rather than four — this amendment's fifth,
+plus `Clay__StoreTextElementConfig` above — so the "bad" consequence
+below gets one entry wider. That is a real cost and it is worth paying:
+a name that may move is a *review* at version-bump time, whereas a
+mismatched by-value ABI is silent wrong layout at runtime. Item 7's
+assertions still apply to the struct, because it is still shared memory
+— they are simply no longer the only thing standing between a
+transcription slip and garbage.
 
 ### 3. Nesting is a Crystal block, and it closes in `ensure`
 
@@ -99,14 +140,42 @@ Clay.element(id: "Outer", layout: {padding: 16}) do
 end
 ```
 
-**The close must be in `ensure`, not a trailing call.** This is not
-defensive style: Clay defines
-`CLAY_ERROR_TYPE_UNBALANCED_OPEN_CLOSE` — *"`Clay__OpenElement` was
-called more times than `Clay__CloseElement`, so there were still
-remaining open elements when the layout ended"* — so one exception
-raised inside a layout block corrupts Clay's element stack for the rest
-of the frame, and Clay will tell you so only at `Clay_EndLayout`, far
-from the cause.
+**The close must be in `ensure`, not a trailing call.** One exception
+raised inside a layout block leaves an element open, and Clay's element
+stack is then wrong for the rest of the frame.
+
+#### Correction, 2026-08-23: the error this item cited does not exist
+
+**As first written, this item justified `ensure` by citing
+`CLAY_ERROR_TYPE_UNBALANCED_OPEN_CLOSE`, quoting its documentation.
+There is no such member at v0.14.** `Clay_ErrorType`
+(`ext/clay.h:773`) has exactly eight members and that is not among
+them.
+
+The quotation was real, and that is the instructive part: it is
+`clay.h:911` **on `main`**, verbatim. So the one factual error in an ADR
+whose central argument is *read the tag, not `main`* is a `main`-only
+detail that got read as though it were in the tag. Item 1 is not a
+hypothetical worry about a future version bump; it describes a mistake
+already made inside this document.
+
+**The correction strengthens the decision rather than weakening it.**
+v0.14's `Clay_EndLayout` (`ext/clay.h:4180`) calls `Clay__CloseElement()`
+exactly once, unconditionally, to close the implicit root — and then
+performs **no balance check of any kind**. There is no named error, no
+warning, and no red text. An unbalanced open at the pinned version does
+not get reported late and far from the cause; it does not get reported
+*at all*, and the frame silently computes a wrong layout.
+
+So `ensure` is not buying a better diagnostic than a trailing call
+would. It is the only thing standing between a raise mid-layout and
+silent geometric nonsense — which, for a shard whose acceptance test is
+a pixel diff against 146 goldens, is precisely the failure mode that
+would be hardest to attribute.
+
+Upstream added the error after v0.14; whatever tag replaces the pin
+should re-read this item, because the diagnostic it originally claimed
+will at that point actually be there.
 
 ### 4. Callbacks: ride `userData`, never capture, never raise
 
@@ -161,6 +230,48 @@ The pointer is borrowed and valid only for the duration of the call.
 The API must make it hard to retain — a `Bytes` that outlives the
 callback is a use-after-free.
 
+#### Correction, 2026-08-23: the borrowed memory is the *caller's*, not Clay's
+
+This item, and item 8 read alongside it, imply the slice points into
+Clay's arena. **It does not. Clay never copies text bytes at any
+point**, so `Clay_StringSlice.chars` points at whatever buffer the
+caller handed to `Clay__OpenTextElement`.
+
+Traced through the pinned header rather than assumed:
+
+- `Clay__OpenTextElement` stores `.text = text` (`ext/clay.h:2004`) —
+  the `Clay_String` struct, carrying the caller's pointer. No copy.
+- Wrapped lines index into that same buffer:
+  `.chars = &textElementData->text.chars[measuredWord->startOffset]`
+  (`:2507`).
+- The emitted render command takes both `chars` and `baseChars` from
+  those (`:2855`).
+
+**Two consequences, and the second is the dangerous one.**
+
+*For this item:* the `Bytes` view is still correct and still must not
+escape the callback — nothing changes about the hot-path argument.
+
+*For every caller:* **the text buffer must stay alive, and unmoved,
+until `Clay_EndLayout` returns.** Handing Clay a pointer into a Crystal
+`String` via `to_unsafe` and then dropping the reference leaves a
+GC-heap object whose only referent is a raw pointer the collector
+cannot see — which is exactly the hazard item 6 refuses for the arena,
+arriving through a different door. It presents the way item 6's does:
+intermittently, as garbled output rather than as a crash.
+
+The binding therefore keeps every string handed to Clay reachable for
+the duration of the frame. That collection exists for a reason no
+reader will infer from its shape, so it is commented at the call site:
+an unexplained keep-alive is precisely what a later cleanup deletes.
+
+*For item 8:* a render command's text must be **copied** into an owned
+Crystal `String`, not exposed as borrowed bytes. Item 5's borrow is
+safe only because a callback has a scope; a render command handed to
+arbitrary caller code has none. The frequency argument runs the other
+way too — once per rendered line, against once per uncached word per
+layout pass.
+
 ### 6. The arena is `LibC.malloc`, not Crystal `Bytes`
 
 ```c
@@ -188,7 +299,15 @@ against the C side, in the spec suite. This is what makes item 1's pin
 enforceable rather than aspirational, and it is the direct lesson of the
 raylib-cr corruption burl already paid for.
 
-`Clay_ElementDeclaration` (item 2, passed by value) gets this first.
+`Clay_ElementDeclaration` gets this first — it is 208 bytes and the
+largest struct in the binding. Item 2's amendment removes the *by-value*
+exposure but not this one: the struct is still shared memory written by
+Crystal and read by C, so every field offset still has to agree.
+
+The assertions are **generated from the pinned header by a C probe**
+emitting `sizeof`/`offsetof`, not hand-written. Transcribing offsets
+into a spec by hand would relocate the very transcription risk this item
+exists to eliminate — a typo in the spec makes a real mismatch pass.
 
 ### 8. Render commands become a Crystal variant, not a raw union
 
@@ -231,9 +350,11 @@ rather than novel.
 
 **Bad**
 
-- Depending on `Clay__`-prefixed functions means version bumps are a
-  real review, not a version-number change. This is the cost of Clay
-  having no non-macro public element API.
+- Depending on **six** `Clay__`-prefixed functions means version bumps
+  are a real review, not a version-number change. This is the cost of
+  Clay having no non-macro public element API, and item 2's amendment
+  widens it by one — deliberately, trading a name that may move for an
+  ABI that may silently disagree.
 - The arena is manually freed. Crystal code that leaks a context leaks
   memory the GC cannot reclaim.
 - A Crystal variant per render command is a copy Clay's own C consumers

@@ -4,12 +4,24 @@ Crystal bindings to [Clay](https://github.com/nicbarker/clay) — a
 renderer-agnostic 2D UI layout library in C. C99, single header, ~4,800
 LOC, zlib, zero dependencies, static arena allocation.
 
-**Nothing is implemented yet, but the binding is specified.**
+**The binding works.** `Clay_Initialize` through `Clay_EndLayout`,
+element nesting, the measure-text callback and typed render commands are
+all reachable from Crystal, with **221 specs, no display and no GPU**.
+Config ergonomics are deliberately unfinished — see below.
+
+```
+nix develop -c crystal spec                      # 221 examples, 0 failures
+nix develop -c crystal run examples/hello_world.cr
+```
+
 [ADR-0001](docs/adr/0001-bind-clays-exported-functions-pinned-to-v0.14.md)
 is the spec: bind Clay's exported functions, pinned to **v0.14**, and
-rebuild element nesting with Crystal blocks. `clay-cr.burl` holds the
-working notes and the todo list — readable without burl, via
-`unzip clay-cr.burl`.
+rebuild element nesting with Crystal blocks. It now carries five dated
+correction blocks, because implementing it found five things it had
+wrong — **read those before trusting a claim in it**. `clay-cr.burl`
+holds the working notes and the todo list, readable without burl via
+`unzip clay-cr.burl`; the note *"What building it found that the spec
+got wrong"* is the summary.
 
 ## Why this exists
 
@@ -44,15 +56,34 @@ Odin, Zig and Rust bindings work: bind the functions, rebuild the nesting
 in the host language. Crystal blocks suit that well, so the target shape is
 roughly:
 
+The nesting works and is settled. **What a call site actually looks like
+is not**, and the gap between those two is the honest state of this
+shard:
+
 ```crystal
-Clay.element(id: "OuterContainer", layout: {padding: 16, child_gap: 16}) do
-  Clay.text("Hello", font_size: 24)
+ClayCR.element(ClayCR.declaration(
+  id: ClayCR.id("Outer"),
+  layout: ClayCR.layout(padding: ClayCR.padding(16), child_gap: 8),
+)) do
+  ClayCR.text("Hello", ClayCR::Text.config(font_size: 24))
 end
 ```
 
-Whether that is the right shape is the first open question, not a decision.
+That is clunkier than the sketch this README used to carry, and
+deliberately so: it is a 1:1 transliteration of Clay's own
+`CLAY_LAYOUT` / `CLAY_TEXT_CONFIG` macros, with no ergonomics scheme
+chosen. ADR-0001 defers the NamedTuple-vs-builder-vs-mapped-struct
+question until there is a real call site to judge it against.
+`examples/hello_world.cr` is now that call site, so the question is
+answerable rather than open.
 
-## Two things that are not settled
+**The close is in `ensure`, and that is load-bearing rather than
+tidy.** v0.14 performs no open/close balance check at all — an element
+left open produces a silently wrong frame, or a segfault inside
+`Clay__SizeContainersAlongAxis`. There is no error to catch, because the
+error type for it did not exist until after this tag.
+
+## Two things that were not settled, and now are
 
 - **Text measurement crosses back into Crystal, on the hot path.** Read
   from `clay.h` rather than assumed:
@@ -65,20 +96,32 @@ Whether that is the right shape is the first open question, not a decision.
       void *userData);
   ```
 
-  Clay supplies a `userData` channel, so a boxed Crystal object can ride
-  through and the callback need not close over anything — the problem is
-  more tractable than it first looks. What remains is that
-  `Clay_StringSlice` is `{length, chars, baseChars}` and **not
-  null-terminated**, so the obvious `String.new(chars, length)` allocates a
-  Crystal string per measurement on Clay's hot path. Measuring straight
-  off the bytes is the thing to design for.
+  Clay supplies a `userData` channel, so a boxed Crystal object rides
+  through and the callback closes over nothing. The slice arrives as a
+  view over borrowed bytes with no allocation, and retaining it past the
+  callback raises rather than dangling.
+
+  **What was missed, and matters more than the allocation:** those bytes
+  are the *caller's*, not Clay's arena. Clay never copies text at any
+  point (`clay.h:2004`), so a string handed to `ClayCR.text` must stay
+  reachable until `Clay_EndLayout` returns. The context holds them for
+  the frame.
 
 - **The nesting functions are name-marked internal.** `Clay__OpenElement`,
-  `Clay__ConfigureOpenElement`, `Clay__CloseElement`, `Clay__OpenTextElement`
-  carry Clay's double-underscore "implementation detail" convention — and
-  are nonetheless `CLAY_DLL_EXPORT`ed, because bindings are what they are
-  for. A binding therefore depends on a surface whose *name* says it may
-  move without that counting as a public break.
+  `Clay__ConfigureOpenElementPtr`, `Clay__CloseElement`,
+  `Clay__OpenTextElement`, `Clay__StoreTextElementConfig`,
+  `Clay__HashString` carry Clay's double-underscore "implementation
+  detail" convention — and are nonetheless `CLAY_DLL_EXPORT`ed, because
+  bindings are what they are for. A binding therefore depends on a
+  surface whose *name* says it may move without that counting as a public
+  break.
+
+  That is **six** such functions, not the four originally planned. The
+  pointer form of configure replaces the by-value one because
+  `Clay_ElementDeclaration` is 208 bytes and large-struct-by-value is
+  where an FFI is least likely to agree with the platform ABI;
+  `Clay__StoreTextElementConfig` is not optional, because without it the
+  text config dangles.
 
 - **Clay is pre-1.0 and `main` has drifted.** v0.14 (the pin) is 4,393
   lines; `main` is 5,058 — 665 lines since the last release, and
@@ -86,6 +129,37 @@ Whether that is the right shape is the first open question, not a decision.
   written against `main` would call a function the pinned release does
   not have. Pin to the tag; re-read ADR-0001 against whatever tag
   replaces it.
+
+  **This is not a hypothetical, and ADR-0001 itself fell into it.** The
+  ADR justified closing elements in `ensure` by citing
+  `CLAY_ERROR_TYPE_UNBALANCED_OPEN_CLOSE` and quoting its
+  documentation — which is `clay.h:911` **on `main`**, verbatim, and
+  does not exist at the pin. So the one factual error in a document
+  whose central argument is *read the tag, not `main`* was a `main`-only
+  detail. The layout assertions are generated from the vendored header
+  by `tools/gen_layout_spec.sh` for the same reason: a version bump that
+  moves a struct fails the suite rather than corrupting a frame.
+
+## Layout is asserted, not transcribed
+
+`spec/struct_layout_spec.cr` is **generated** from `ext/clay.h` by a C
+probe emitting `sizeof` and `offsetof` — 13 enums, 38 structs, 132
+fields. Hand-writing those assertions would relocate the transcription
+risk they exist to eliminate.
+
+It asserts per-field *sizes* as well as offsets, which is less obvious
+than it sounds: offsets plus the struct total **cannot** catch a widened
+final field, because tail padding absorbs it. `Clay_LayoutConfig` is 40
+bytes with a one-byte packed enum last at offset 36; transcribe it as
+`Int32` and every offset still matches and the total is still 40.
+Verified by mutation — that change fails exactly one assertion, and it
+is a per-field size.
+
+Regenerate after any Clay bump; do not hand-edit:
+
+```
+nix develop -c ./tools/gen_layout_spec.sh
+```
 
 ## License
 

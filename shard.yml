@@ -21,3 +21,27 @@ description: >
 crystal: ">= 1.14.0"
 
 license: MIT
+
+# Clay is header-only, so a consumer of this shard has to compile it once
+# themselves (ADR-0001 item 9). `ext/Makefile` builds `ext/libclay.a`,
+# which is the exact path `src/clay_cr/lib_clay.cr` names in its
+# `@[Link(ldflags: ...)]` -- relative to the shard's own directory, so it
+# resolves the same whether this is the root project or vendored under
+# someone's `lib/clay-cr/`.
+#
+# Two things about `postinstall` that are easy to expect wrongly:
+#
+#   - **It does not run for the root project.** `shards install` runs
+#     postinstall for dependencies only, so working *in* this repo means
+#     running `make -C ext` yourself. The devShell's shellHook does it on
+#     entry for exactly that reason.
+#   - **It needs `make` on PATH**, which on NixOS is not a given -- see
+#     the `gnumake` note in flake.nix.
+#
+# No `dependencies:` key, and that is worth stating rather than just
+# leaving blank: the spec suite is layout arithmetic and struct offsets,
+# so it needs no test framework beyond Crystal's built-in `spec` and no
+# GPU and no display. Keeping it that way is a decision driver in
+# ADR-0001, not an accident of being early.
+scripts:
+  postinstall: cd ext && make

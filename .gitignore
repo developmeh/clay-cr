@@ -42,3 +42,31 @@
 # database missing its most recent notes.
 *.burl-shm
 *.burl-wal
+
+# Build products of `ext/Makefile`. `clay.h` is vendored and committed;
+# everything the compiler makes from it is not.
+#
+# `libclay.a` is ignored despite being the one file `@[Link(ldflags:
+# "#{__DIR__}/../../ext/libclay.a")]` names by absolute path, which is
+# the tempting reason to commit it -- a consumer who clones this shard
+# and forgets the build step gets a link error rather than a working
+# binding. Committing it would trade that for something worse: a 180 KB
+# binary blob per rebuild in git history, and an archive built for
+# whichever libc and architecture happened to be in front of whoever
+# committed it, silently linked into everyone else's binaries. The
+# `postinstall` in shard.yml exists so that consumers never hit the
+# error in the first place.
+ext/*.o
+ext/*.a
+
+# The `layout_probe` executable built by `make -C ext probe`. Its source
+# is committed (it is the oracle for the struct-offset assertions); the
+# binary it produces is per-machine and reproducible in one command.
+/ext/layout_probe
+
+# `nix build` symlinks. Plural glob because `nix build .#a .#b` writes
+# `result`, `result-1`, `result-2`... and because `nix flake check -L`
+# leaves none of them, so the ones on disk are always from a hand-run
+# build that nobody remembers making.
+result
+result-*
