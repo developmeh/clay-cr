@@ -4,9 +4,12 @@ Crystal bindings to [Clay](https://github.com/nicbarker/clay) — a
 renderer-agnostic 2D UI layout library in C. C99, single header, ~4,800
 LOC, zlib, zero dependencies, static arena allocation.
 
-**Nothing is implemented yet.** This repo is a skeleton and a set of open
-questions; `clay-cr.burl` holds the working notes and the todo list. Start
-there.
+**Nothing is implemented yet, but the binding is specified.**
+[ADR-0001](docs/adr/0001-bind-clays-exported-functions-pinned-to-v0.14.md)
+is the spec: bind Clay's exported functions, pinned to **v0.14**, and
+rebuild element nesting with Crystal blocks. `clay-cr.burl` holds the
+working notes and the todo list — readable without burl, via
+`unzip clay-cr.burl`.
 
 ## Why this exists
 
@@ -77,9 +80,12 @@ Whether that is the right shape is the first open question, not a decision.
   for. A binding therefore depends on a surface whose *name* says it may
   move without that counting as a public break.
 
-- **Clay is pre-1.0.** v0.13 is titled "Simplified Config", meaning the
-  configuration API changed at that release. Anything built here pins a
-  version and expects churn.
+- **Clay is pre-1.0 and `main` has drifted.** v0.14 (the pin) is 4,393
+  lines; `main` is 5,058 — 665 lines since the last release, and
+  `Clay__OpenElementWithId` exists on `main` and not in v0.14. A binding
+  written against `main` would call a function the pinned release does
+  not have. Pin to the tag; re-read ADR-0001 against whatever tag
+  replaces it.
 
 ## License
 
