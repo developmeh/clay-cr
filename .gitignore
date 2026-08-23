@@ -3,6 +3,22 @@
 /.shards/
 *.dwarf
 
+# The MCP registration for `clay-cr.burl` -- `burl-mcp ./clay-cr.burl`,
+# the installed binary and a relative path.
+#
+# Uncommitted by choice rather than by necessity, and the distinction is
+# worth keeping straight: this file *is* portable, so committing it would
+# work. It stays out because it assumes burl is installed and that the
+# reader wants an MCP client pointed at these notes, and neither is true
+# of somebody who just cloned a Crystal shard. `unzip clay-cr.burl` is
+# the answer for them, and the README says so.
+#
+# To recreate it:
+#
+#     {"mcpServers": {"clay-cr":
+#       {"command": "burl-mcp", "args": ["./clay-cr.burl"]}}}
+.mcp.json
+
 # SQLite's transient sidecars for `clay-cr.burl`. **The `.burl` itself is
 # committed** -- deliberately the opposite of what burl does with its own
 # `burl.burl`, and for a reason that does not transfer: there, the
