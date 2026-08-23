@@ -3,9 +3,26 @@
 /.shards/
 *.dwarf
 
-# The working-notes database and its SQLite sidecars. Personal notes, not
-# a checked-in artifact -- the same call burl makes about its own
-# `burl.burl` being reachable over MCP rather than committed.
-*.burl
+# SQLite's transient sidecars for `clay-cr.burl`. **The `.burl` itself is
+# committed** -- deliberately the opposite of what burl does with its own
+# `burl.burl`, and for a reason that does not transfer: there, the
+# database is side notes beside a repo full of source, and it always has
+# burl-ui attached as a live writer. Here it *is* the substance -- the
+# binding spec and the todo list live in it and nowhere else -- so
+# ignoring it would push a README and a shard.yml and leave every
+# decision local.
+#
+# It survives being a git object because it is self-contained by
+# construction (ADR-0011): the ZIP lean tail carries every note as
+# markdown, so `unzip clay-cr.burl` recovers the spec with no burl, no
+# SQLite and no clone of this shard's toolchain.
+#
+# Two things to know before committing a new copy. It is **binary**, so
+# git stores a whole new blob per change rather than a delta -- commit it
+# when the notes have actually moved, not on every autosave. And check
+# that no `-wal` sits beside it first: with `wal_autocheckpoint=0`
+# (ADR-0015) an unclosed writer leaves committed pages in the sidecar
+# that the `.burl` itself does not have, and committing then captures a
+# database missing its most recent notes.
 *.burl-shm
 *.burl-wal
