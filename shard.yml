@@ -24,7 +24,7 @@ license: MIT
 
 # Clay is header-only, so a consumer of this shard has to compile it once
 # themselves (ADR-0001 item 9). `ext/Makefile` builds `ext/libclay.a`,
-# which is the exact path `src/clay_cr/lib_clay.cr` names in its
+# which is the exact path `src/clay-cr/lib_clay.cr` names in its
 # `@[Link(ldflags: ...)]` -- relative to the shard's own directory, so it
 # resolves the same whether this is the root project or vendored under
 # someone's `lib/clay-cr/`.

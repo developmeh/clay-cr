@@ -18,4 +18,4 @@ require "spec"
 #
 # The Nix devShell's shellHook does it on entry. `shards install` will not:
 # postinstall runs for dependencies, never for the root project.
-require "../src/clay_cr/lib_clay"
+require "../src/clay-cr/lib_clay"

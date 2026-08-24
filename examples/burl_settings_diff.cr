@@ -40,7 +40,7 @@
 # rectangles back out of the render commands. Then every control is
 # compared, exactly.
 
-require "../src/clay_cr"
+require "../src/clay-cr"
 
 # ---------------------------------------------------------------- burl
 
@@ -108,58 +108,50 @@ ClayCR::Context.open(width: 1024, height: 768) do |context|
     # origin, so the offset is expressed as padding on a root that is
     # otherwise inert -- which is the honest translation: burl's constant
     # is an offset from the window, and this is that offset.
-    ClayCR.element(ClayCR.declaration(
-      id: ClayCR.id("Root"),
-      layout: ClayCR.layout(
-        padding: ClayCR.padding(left: PANEL_X, right: 0, top: PANEL_Y, bottom: 0),
-        width: ClayCR::Sizing.fixed(1024),
-        height: ClayCR::Sizing.fixed(768),
-      ),
-    )) do
-      ClayCR.element(ClayCR.declaration(
-        id: ClayCR.id("Panel"),
-        layout: ClayCR.layout(
-          width: ClayCR::Sizing.fixed(PANEL_W),
-          height: ClayCR::Sizing.fixed(FORM_ROWS * ROW_H),
-          direction: LibClay::LayoutDirection::TopToBottom,
-        ),
-        background_color: PANEL_COLOR,
-      )) do
+    ClayCR.element(
+      id: "Root",
+      padding: ClayCR.padding(left: PANEL_X, right: 0, top: PANEL_Y, bottom: 0),
+      width: 1024,
+      height: 768,
+    ) do
+      ClayCR.element(
+        id: "Panel",
+        width: PANEL_W,
+        height: FORM_ROWS * ROW_H,
+        direction: :top_to_bottom,
+        background: PANEL_COLOR,
+      ) do
         FORM_ROWS.times do |row|
           # One row slot. The control is centred in it vertically, which
           # is what burl's `(ROW_H - CONTROL_H) // 2` spells out by hand.
-          ClayCR.element(ClayCR.declaration(
-            id: ClayCR.id("Row", row),
-            layout: ClayCR.layout(
-              width: ClayCR::Sizing.fixed(PANEL_W),
-              height: ClayCR::Sizing.fixed(ROW_H),
-              direction: LibClay::LayoutDirection::LeftToRight,
-              child_alignment_y: LibClay::LayoutAlignmentY::Center,
-            ),
-            background_color: ROW_COLOR,
-          )) do
+          ClayCR.element(
+            id: "Row",
+            index: row,
+            width: PANEL_W,
+            height: ROW_H,
+            direction: :left_to_right,
+            child_align_y: :center,
+            background: ROW_COLOR,
+          ) do
             # The label column. burl draws label *text* here with its own
             # `draw_text` at a fixed x; the box is what reserves the
             # column, and its width is the only thing the control's
             # position depends on.
-            ClayCR.element(ClayCR.declaration(
-              id: ClayCR.id("Label", row),
-              layout: ClayCR.layout(
-                width: ClayCR::Sizing.fixed(LABEL_W),
-                height: ClayCR::Sizing.fixed(ROW_H),
-              ),
-              background_color: LABEL_COLOR,
-            )) { }
+            ClayCR.element(
+              id: "Label",
+              index: row,
+              width: LABEL_W,
+              height: ROW_H,
+              background: LABEL_COLOR,
+            )
 
-            width = CHECKBOX_ROWS.includes?(row) ? CONTROL_H : CONTROL_W
-            ClayCR.element(ClayCR.declaration(
-              id: ClayCR.id("Control", row),
-              layout: ClayCR.layout(
-                width: ClayCR::Sizing.fixed(width),
-                height: ClayCR::Sizing.fixed(CONTROL_H),
-              ),
-              background_color: CONTROL_COLOR,
-            )) { }
+            ClayCR.element(
+              id: "Control",
+              index: row,
+              width: CHECKBOX_ROWS.includes?(row) ? CONTROL_H : CONTROL_W,
+              height: CONTROL_H,
+              background: CONTROL_COLOR,
+            )
           end
         end
       end

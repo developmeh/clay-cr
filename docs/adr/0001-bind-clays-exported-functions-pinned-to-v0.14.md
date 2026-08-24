@@ -337,6 +337,37 @@ compiled to a static library, reached from Crystal by
 times (crystal-sqlite3, cmark-gfm, hunspell), so the pattern is known
 rather than novel.
 
+#### Amendment, 2026-08-23: the entry file is named after the shard, and a green build proves nothing about the link
+
+Two things burl [#207](https://todo.sr.ht/~ninjapanzer/burl/207) found
+by vendoring this for real, neither of which this item anticipated.
+Both are consequences of *how a consumer reaches the shard*, which is
+what this item is about, so they belong here rather than in a new one.
+
+**The entry file was renamed `src/clay_cr.cr` → `src/clay-cr.cr`, and
+the source directory with it.** `shards install` places a dependency
+under its own `name:` — `clay-cr` — while Crystal resolves a bare
+`require "x"` by trying only `x.cr`, `x/x.cr` and `x/src/x.cr`. With an
+underscored entry file, **`require "clay-cr"` and `require "clay_cr"`
+both failed**, and `require "clay-cr/clay_cr"` was the only spelling
+that worked — a wart every consumer would hit, in a shard whose first
+decision driver is that it must not become burl-specific. `raylib-cr`,
+which this shard is named after, spells its own entry file
+`src/raylib-cr.cr`; matching the sibling is the tiebreaker. Verified
+against a real vendored tree rather than reasoned about: `clay-cr`,
+`clay-cr/clay-cr`, `clay-cr/src/clay-cr` and `clay-cr/element` all
+resolve now, and `clay_cr` and `clay-cr/clay_cr` do not.
+
+**A `require` that calls nothing links nothing.** Crystal emits a
+`lib`'s `@[Link(ldflags:)]` only when something actually reaches into
+it. Measured, with `ext/libclay.a` deleted: a file that requires
+clay-cr and calls nothing **builds green**; the same file plus one
+`ClayCR::Context.open` fails at link with `cannot find
+.../ext/libclay.a`. So a consumer who confirms the vendoring by getting
+a green build has confirmed nothing — it takes a call. That is the same
+shape as item 7's lesson, one layer out: the check has to touch the
+thing it claims to check.
+
 ### Consequences
 
 **Good**
@@ -364,10 +395,168 @@ rather than novel.
 
 - Config ergonomics (NamedTuple vs builder vs mapped struct) — decided
   after the spike, when there is a real call site to judge against.
+  **Discharged 2026-08-23; see the amendment below.**
 - Pointer state and scroll containers (`Clay_SetPointerState`,
   `Clay_UpdateScrollContainers`, `Clay_Hovered`, `Clay_PointerOver`).
   Needed before burl's hit-testing question is answered; not needed to
   prove the surface.
+
+#### Amendment, 2026-08-23: config ergonomics, decided (burl #212)
+
+**The deferral above is discharged. The spelling is flattened keyword
+arguments, in `src/clay-cr/sugar.cr`, layered on top of the
+transliteration rather than replacing it.**
+
+```crystal
+ClayCR.element(id: "Panel", width: 300, height: 182,
+               direction: :top_to_bottom, background: PANEL) do
+  ClayCR.element(id: "Row", index: row, width: 300, height: 26,
+                 child_align_y: :center, background: ROW) do
+    ClayCR.element(id: "Label", index: row, width: 150, height: 26)
+    ClayCR.element(id: "Control", index: row, width: 140, height: 22)
+  end
+end
+```
+
+burl [#206](https://todo.sr.ht/~ninjapanzer/burl/206) is what forced it:
+its child tickets put panes, a settings form, a CONTEXT column and body
+blocks through this API, and at the transliterated spelling every one of
+them reads worse than the hand arithmetic it replaces — which would make
+the adoption a net loss on the one axis it is being made for.
+
+##### How it was decided
+
+Two real burl surfaces, written in **every** candidate before choosing,
+and run:
+
+- **The pane row** (`examples/burl_pane_row.cr`) — four panes across the
+  window, three fixed and one grow, plus the tree's row bands, so the
+  tree is three levels deep. Checked against `App#recompute_layout!` at
+  six window/splitter combinations: **24 pane rectangles and 218 row
+  bands, 0 differing, largest delta 0.0px.** That is a stronger result
+  than #190's, because this surface has a grow axis and #190's did not.
+- **The settings panel** (`examples/burl_settings_diff.cr`) — the
+  surface #193 measured at 0 delta, rewritten in the chosen spelling and
+  still 0, so the sugar is provably not a semantic change.
+
+##### Why not a nested `NamedTuple` — the spelling this ADR itself sketched
+
+Item 3's own sketch was `Clay.element(id: "Outer", layout: {padding: 16})`,
+and it is the *outer* half of that which survived. The nested NamedTuple
+does not, and the reason is a fork with no third option:
+
+- Typed exactly, a `NamedTuple` parameter demands every key. Measured:
+  `NamedTuple(padding: Int32, child_gap: Int32)` given `{padding: 16}`
+  is `Error: expected argument #1 ... not NamedTuple(padding: Int32)`.
+  A caller writing seven keys to set one is worse than the
+  transliteration.
+- Untyped and read with `layout[:child_gap]?` — the only spelling that
+  allows a partial tuple — **a misspelled key is silently ignored.**
+  Measured on the element_spec tree: `chld_gap: 8` compiles, runs,
+  reports no error, and produces an outer box **192px wide instead of
+  200** with the second child 8px to the left of where it belongs. At
+  burl's `MAX_DIFF_PIXELS=0` that is every golden containing the
+  surface, re-recorded by a one-character typo, with nothing anywhere
+  saying so.
+
+Flattening the same fields onto `element` itself removes the fork: they
+are ordinary named arguments, so Crystal checks them, and the failure is
+`Error: no overload matches 'ClayCR.element', chld_gap: Int32` with
+every accepted parameter printed underneath. Enum-valued arguments come
+along for free — Crystal autocasts a symbol literal to an enum member,
+so `direction: :top_to_botom` is the same compile error rather than a
+silently-default frame.
+
+##### Why not a builder
+
+Two variants, and they fail differently.
+
+**Filled by a block** — `element do |e| e.id = ...; nested children end`
+— is disqualified outright, and not for the reason expected. A builder
+is not finished until its block returns, so `Clay__ConfigureOpenElementPtr`
+can only run *after* the block, which is also where the children are.
+The geometry survives that: run against `element_spec`'s asserted tree,
+configure-after-children produces Outer 200x82, A at (16,16), B at
+(124,16) — correct. What does not survive is everything configure does
+besides layout. An anonymous element's id is
+`Clay__HashNumber(childIndex, parentElement->id)` (`ext/clay.h:1757`)
+and the parent's id is attached inside configure (`:2115`), so with the
+parent configured last, every anonymous child is hashed against a parent
+id of **0**. Measured: two named parents with one anonymous leaf each
+produced the *same* leaf id twice and
+`CLAY_ERROR_TYPE_DUPLICATE_ID`, while the chosen spelling produced four
+distinct ids. `clip` and `floating` have the same dependency — both push
+onto stacks inside configure that the children are supposed to be
+inside. **A design whose ordering bug does not show up on the obvious
+test is the worst kind to ship**, and `spec/sugar_spec.cr` now asserts
+the id property so that reintroducing one fails here rather than in a
+burl golden.
+
+**Chained, producing a declaration** — `ClayCR.element(ClayCR.build.id("Row").width(300)...)`
+— is admissible: it never opens an element, so the `ensure` is
+untouched, and it produced rectangles identical to the chosen spelling
+on both burl surfaces. It is rejected on cost rather than on
+correctness. It is the same number of lines as named arguments, for the
+same information, plus: an object allocated per element per frame (the
+pane row alone is 52 elements at 1920x1080, before the settings panel or
+any body block exists); no compile-time
+signal that a builder was built and never used; and no answer to
+`.width(3).width(4)`. Crystal already has checked named arguments, and a
+builder is a way of getting them in a language that does not.
+
+##### Why not a mapped struct
+
+Field-at-a-time mutation of nested Crystal structs is the spelling that
+breaks, and it breaks on a rule that is invisible at the write site.
+
+`element.cr` used to claim `decl.layout.padding = ...` is silently lost
+because `decl.layout` returns a copy. **That claim is wrong for the case
+it showed**, and the truth is worse: whether the write lands depends on
+how the outer value is reached. Measured, on a local
+`LibClay::ElementDeclaration` and on Crystal structs with `property` —
+a local variable lands; an `@ivar` or a getter whose body is a bare
+`@ivar` lands; a getter that is anything more, an `Array` or `Hash`
+element, or a struct received as a method parameter is **silently
+lost**. `element.cr`'s header now carries that table, corrected.
+
+That is not a hypothetical. Written against burl's settings panel with
+the two helpers any real caller writes — an array of row templates and a
+`centre!(decl)` that applies the shared alignment — **all seven controls
+came out two pixels high**, with no error and no warning, because both
+helpers hit the losing side of the rule. The correct-by-construction
+version assigns whole structs, which is `ClayCR.layout(...)` — the
+transliteration this candidate was supposed to improve on.
+
+##### What it costs, stated plainly
+
+- **A second way to say the same thing.** `element(declaration)` and
+  `element(id:, width:, ...)` both exist and always will, because six
+  config structs (`clip`, `border`, `floating`, `image`, `aspectRatio`,
+  `custom`) are forwarded rather than flattened. Flattening them
+  collides — `border` has a `width` and so does `sizing`, and one
+  `width:` meaning two things is the failure this layer exists to close.
+- **Two signatures to keep in step**, block and leaf, seventeen
+  parameters each. A parameter added to one and not the other is a
+  compile error at the call site, not a silent drop, but it is a
+  confusing five minutes.
+- **`child_align_x`/`child_align_y` are four characters longer than they
+  need to be**, on purpose. Clay's `childAlignment` aligns an element's
+  *children*, and `align_y: :center` reads like "centre this element" —
+  the wrong half of the relationship, and wrong quietly.
+
+**Nothing existing changed.** Every method in `sugar.cr` is a new
+overload; `element(declaration)` and `text(string, config)` keep their
+signatures, their defaults and their behaviour, and `ClayCR.element { }`
+and `ClayCR.text("Hello")` still resolve to them. That is deliberate and
+asserted: burl's vendoring ([#207](https://todo.sr.ht/~ninjapanzer/burl/207))
+is reading this repo while this lands.
+
+##### What this does not decide
+
+Text ergonomics beyond `Clay_TextElementConfig`'s fields; anything about
+hit-testing, which needs the pointer-state functions deferred above; and
+whether burl should adopt Clay at all, which is #206's call and not this
+document's.
 
 ## Considered Options
 

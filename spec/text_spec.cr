@@ -1,6 +1,6 @@
 require "./spec_helper"
-require "../src/clay_cr/text"
-require "../src/clay_cr/element"
+require "../src/clay-cr/text"
+require "../src/clay-cr/element"
 
 # ADR-0001 item 5 -- measure off the borrowed bytes, do not build a Crystal
 # `String`; and item 4 -- the callback captures nothing and raises nothing.

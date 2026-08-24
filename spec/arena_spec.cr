@@ -1,5 +1,5 @@
 require "./spec_helper"
-require "../src/clay_cr/arena"
+require "../src/clay-cr/arena"
 
 # ADR-0001 item 6. The arena is `LibC.malloc`, freed explicitly, invisible to
 # the GC -- and the two ways manual memory goes wrong have to be made hard

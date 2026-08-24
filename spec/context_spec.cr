@@ -1,6 +1,6 @@
 require "./spec_helper"
-require "../src/clay_cr/context"
-require "../src/clay_cr/element"
+require "../src/clay-cr/context"
+require "../src/clay-cr/element"
 
 # ADR-0001 items 4 and 6 -- lifecycle, and the error handler.
 #

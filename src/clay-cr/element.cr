@@ -34,18 +34,21 @@
 # nested block, catch it *inside the same frame*, and check that the next
 # element's bounding box is a sibling's and not a child's.
 #
-# ## Config ergonomics are deliberately not settled here
+# ## This file is the transliteration; the ergonomics sit on top of it
 #
-# ADR-0001 defers the NamedTuple-vs-builder-vs-mapped-struct question to
-# "after the spike, when there is a real call site to judge against", and
-# this file does not pre-empt it. What is here is the raw
-# `LibClay::ElementDeclaration` plus **transliterations of Clay's own
-# macros** -- `Sizing.fixed` is `CLAY_SIZING_FIXED`, `padding` is
-# `CLAY_PADDING_ALL`, `id` is `CLAY_ID`. Those are not an ergonomics scheme;
-# they are the same values spelled in Crystal, and whichever scheme wins
-# later sits on top of them without changing them.
+# ADR-0001 deferred the NamedTuple-vs-builder-vs-mapped-struct question to
+# "after the spike, when there is a real call site to judge against". burl
+# #212 answered it and the answer is `sugar.cr`, **which did not change one
+# line of this file** -- exactly as this paragraph used to predict it
+# would not.
 #
-# A call site today looks like:
+# What is here is the raw `LibClay::ElementDeclaration` plus
+# **transliterations of Clay's own macros** -- `Sizing.fixed` is
+# `CLAY_SIZING_FIXED`, `padding` is `CLAY_PADDING_ALL`, `id` is `CLAY_ID`.
+# Those are not an ergonomics scheme; they are the same values spelled in
+# Crystal.
+#
+# A call site at *this* layer still looks like:
 #
 #     decl = ClayCR.declaration(
 #       id: ClayCR.id("Outer"),
@@ -56,15 +59,42 @@
 #       ClayCR.text("Hello", ClayCR::Text.config(font_size: 24))
 #     end
 #
-# which is verbose, and is *meant* to read as unfinished.
+# which is verbose, and stays reachable on purpose: it is the escape hatch
+# for the six config structs `sugar.cr` forwards rather than flattens.
 #
 # ## A note on nested struct assignment
 #
-# `decl.layout.padding = ...` does not do what it looks like. `decl.layout`
-# on a `lib` struct returns a **copy**, so the assignment mutates a
-# temporary and is silently lost. Build the inner struct first and assign it
-# whole -- which is what `#layout` and `#declaration` below exist to make
-# easy, and why they take every field at once.
+# **Corrected 2026-08-23 (burl #212).** This paragraph used to say that
+# `decl.layout.padding = ...` "does not do what it looks like", because
+# `decl.layout` returns a copy and the assignment is silently lost. That is
+# wrong for the case it showed -- it lands -- and the truth is more awkward
+# than either version: whether the write lands depends on **how the outer
+# value is reached**, and nothing at the write site says which case you are
+# in.
+#
+# Measured, on a local `LibClay::ElementDeclaration` and on Crystal structs
+# with `property`:
+#
+#     `a.b.c = v`, where `a` is ...                        result
+#     ---------------------------------------------------  ------
+#     a local variable                                      lands
+#     an @ivar, or a getter whose body is a bare @ivar      lands
+#     a getter that is anything more than a bare @ivar      LOST
+#     an Array or Hash element (`arr[0].b.c = v`)           LOST
+#     a struct received as a method parameter               LOST
+#
+# The rule underneath is Crystal's: the compiler resolves the path in place
+# when every step is a variable or a direct ivar read, and otherwise mutates
+# the temporary that a real method call returned. The lost cases are silent
+# -- no warning, no error, a frame that is merely wrong.
+#
+# So `#layout` and `#declaration` still take every field at once, and that
+# is still the reason: whole-value assignment is the one spelling that does
+# not depend on the rule above. burl #212 rejected the mapped-struct
+# ergonomics candidate on exactly this, after watching a `centre!(decl)`
+# helper and an array of row templates silently move all seven settings
+# controls two pixels with no error reported -- see ADR-0001's 2026-08-23
+# amendment to "Deferred, deliberately".
 require "./lib_clay"
 require "./context"
 

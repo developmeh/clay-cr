@@ -10,12 +10,13 @@
 # element API (ADR item 3) and the render-command variant (item 8) are
 # not written yet.
 
-require "./clay_cr/lib_clay"
-require "./clay_cr/arena"
-require "./clay_cr/context"
-require "./clay_cr/text"
-require "./clay_cr/element"
-require "./clay_cr/render_command"
+require "./clay-cr/lib_clay"
+require "./clay-cr/arena"
+require "./clay-cr/context"
+require "./clay-cr/text"
+require "./clay-cr/element"
+require "./clay-cr/sugar"
+require "./clay-cr/render_command"
 
 module ClayCR
   VERSION = "0.1.0"

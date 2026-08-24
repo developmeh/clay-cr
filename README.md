@@ -4,21 +4,24 @@ Crystal bindings to [Clay](https://github.com/nicbarker/clay) — a
 renderer-agnostic 2D UI layout library in C. C99, single header, ~4,800
 LOC, zlib, zero dependencies, static arena allocation.
 
-**The binding works.** `Clay_Initialize` through `Clay_EndLayout`,
-element nesting, the measure-text callback and typed render commands are
-all reachable from Crystal, with **221 specs, no display and no GPU**.
-Config ergonomics are deliberately unfinished — see below.
+**The binding works, and the call site is settled.** `Clay_Initialize`
+through `Clay_EndLayout`, element nesting, the measure-text callback and
+typed render commands are all reachable from Crystal, with **236 specs,
+no display and no GPU**.
 
 ```
-nix develop -c crystal spec                      # 221 examples, 0 failures
+nix develop -c crystal spec                           # 236 examples, 0 failures
 nix develop -c crystal run examples/hello_world.cr
+nix develop -c crystal run examples/burl_pane_row.cr  # 0px against burl's hand math
 ```
 
 [ADR-0001](docs/adr/0001-bind-clays-exported-functions-pinned-to-v0.14.md)
 is the spec: bind Clay's exported functions, pinned to **v0.14**, and
-rebuild element nesting with Crystal blocks. It now carries five dated
-correction blocks, because implementing it found five things it had
-wrong — **read those before trusting a claim in it**. `clay-cr.burl`
+rebuild element nesting with Crystal blocks. It carries dated amendment
+blocks inside items 2, 3, 5 and 9 and against its own deferrals —
+because implementing it found things it had wrong, vendoring it found
+two more, and using it settled the one question it deliberately left
+open. **Read those before trusting a claim in it.** `clay-cr.burl`
 holds the working notes and the todo list, readable without burl via
 `unzip clay-cr.burl`; the note *"What building it found that the spec
 got wrong"* is the summary.
@@ -38,6 +41,43 @@ hand and then re-asserted in at least five separate hit-tests. But nothing
 here is burl-specific, and it should not become so; that is the same split
 `raylib-widgets` already made when it left burl.
 
+## Using it from another shard
+
+```yaml
+dependencies:
+  clay-cr:
+    git: https://git.sr.ht/~ninjapanzer/clay-cr
+```
+
+```crystal
+require "clay-cr"          # everything
+require "clay-cr/element"  # or one piece
+```
+
+**The entry file is `src/clay-cr.cr`, hyphenated, and that is not a
+typo.** `shards install` places a dependency under its own `name:`, and
+Crystal resolves a bare `require "x"` by trying `x.cr`, `x/x.cr` and
+`x/src/x.cr` — so the file has to be spelled the way the shard is named
+or neither obvious `require` finds it. This shard was `src/clay_cr.cr`
+until burl [#207](https://todo.sr.ht/~ninjapanzer/burl/207) vendored it
+and found that **`require "clay-cr"` and `require "clay_cr"` both
+failed**, leaving `require "clay-cr/clay_cr"` as the only working
+spelling. `raylib-cr` — the shard this one is named after — names its
+entry file `src/raylib-cr.cr` for the same reason. Verified against a
+real vendored tree, not reasoned about: `clay-cr`, `clay-cr/clay-cr`
+and `clay-cr/src/clay-cr` all resolve; `clay_cr` and `clay-cr/clay_cr`
+do not.
+
+**A green build does not mean the C library is linked.** Clay is
+header-only, so a consumer compiles it once themselves (`ext/Makefile`
+builds `ext/libclay.a`, which is the exact path
+`src/clay-cr/lib_clay.cr` names in its `@[Link(ldflags: ...)]`). Crystal
+emits a `lib`'s link flags **only when something actually reaches into
+it**, so a file that requires clay-cr and calls nothing compiles green
+with `libclay.a` deleted. Checking the vendoring means calling
+something — `ClayCR::Context.open` and one `ClayCR.element` is enough —
+not watching a `require` succeed.
+
 ## The binding problem
 
 Clay's ergonomic API is **C macros** with block syntax:
@@ -53,12 +93,17 @@ CLAY(CLAY_ID("OuterContainer"), {
 Crystal's FFI cannot use C macros. The macros are syntactic sugar over
 callable functions — element open, configure, close — which is how the
 Odin, Zig and Rust bindings work: bind the functions, rebuild the nesting
-in the host language. Crystal blocks suit that well, so the target shape is
-roughly:
+in the host language. Crystal blocks suit that well:
 
-The nesting works and is settled. **What a call site actually looks like
-is not**, and the gap between those two is the honest state of this
-shard:
+```crystal
+ClayCR.element(id: "Outer", padding: 16, child_gap: 8) do
+  ClayCR.text("Hello", font_size: 24)
+end
+```
+
+**This README used to say that the nesting was settled and the call site
+was not**, and it carried the transliteration below as the honest state
+of the shard:
 
 ```crystal
 ClayCR.element(ClayCR.declaration(
@@ -69,13 +114,20 @@ ClayCR.element(ClayCR.declaration(
 end
 ```
 
-That is clunkier than the sketch this README used to carry, and
-deliberately so: it is a 1:1 transliteration of Clay's own
-`CLAY_LAYOUT` / `CLAY_TEXT_CONFIG` macros, with no ergonomics scheme
-chosen. ADR-0001 defers the NamedTuple-vs-builder-vs-mapped-struct
-question until there is a real call site to judge it against.
-`examples/hello_world.cr` is now that call site, so the question is
-answerable rather than open.
+Both are live. The first is `src/clay-cr/sugar.cr`, chosen in burl
+[#212](https://todo.sr.ht/~ninjapanzer/burl/212) against two real burl
+surfaces after writing each of them in every candidate; the second is
+`src/clay-cr/element.cr`, unchanged, and still the escape hatch for the
+six config structs the sugar forwards rather than flattens. ADR-0001's
+2026-08-23 amendment is the decision, with the rejected spellings and
+the pixel numbers that rejected them.
+
+The short version of why: `element`'s arguments are ordinary Crystal
+named arguments, so the compiler checks them and a misspelling prints
+the accepted spelling. The nested-`NamedTuple` candidate ADR-0001's own
+sketch used cannot do that — measured, a one-character typo in a
+`layout: {...}` key silently produced a box 8px narrower with no error
+anywhere.
 
 **The close is in `ensure`, and that is load-bearing rather than
 tidy.** v0.14 performs no open/close balance check at all — an element
@@ -198,6 +250,25 @@ not fix unless they are rewritten to query it, which is option 3 with a
 
 That conclusion was named in advance as a legitimate outcome of this
 work rather than a failure of it. The shard exists and works either way.
+
+**burl overrode it, deliberately and on the record**, in
+[#206](https://todo.sr.ht/~ninjapanzer/burl/206): full adoption, with
+the golden re-record accepted as the price. Nothing above is retracted —
+it is still true that the panel which scored 0 is the panel that did not
+need a layout engine — but the argument's other half now has a number
+against it too:
+
+```
+nix develop -c crystal run examples/burl_pane_row.cr
+```
+
+The pane row is the surface #190 said Clay would *not* reproduce, because
+it has a grow axis rather than only integer arithmetic. It reproduces
+exactly: 24 pane rectangles and 218 tree row bands across six
+window/splitter combinations, **0 differing, largest delta 0.0px**. The
+0 there is not standing on the parity coincidence the settings panel's
+is. That is a fact about geometry, not an argument about adoption —
+which is #206's call and not this README's.
 
 ## License
 

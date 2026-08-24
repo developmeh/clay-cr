@@ -96,7 +96,7 @@ function snake(s,   i, c, out) {
 # and a reviewer should be able to count them.
 #
 #   Clay_SizingAxis.type -> sizing_type   `type` reads as Crystal keyword-ish
-#                                         inside `lib`; src/clay_cr/lib_clay.cr
+#                                         inside `lib`; src/clay-cr/lib_clay.cr
 #                                         spells it sizing_type.
 #
 # A name here that no longer exists on either side shows up as a compile error

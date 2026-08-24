@@ -1,5 +1,5 @@
 require "./spec_helper"
-require "../src/clay_cr/element"
+require "../src/clay-cr/element"
 
 # ADR-0001 item 3 -- element nesting as a Crystal block, closing in `ensure`.
 #

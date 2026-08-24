@@ -37,7 +37,7 @@
 # a measure function that returns `length * 10` by `20`.
 
 require "./spec_helper"
-require "../src/clay_cr/render_command"
+require "../src/clay-cr/render_command"
 
 # The one frame every example reads.
 #

@@ -9,14 +9,18 @@
 #
 #     nix develop -c crystal run examples/hello_world.cr
 #
-# What it is **not**: an example of the API this shard will ship. Config
-# ergonomics are ADR-deferred (item 2's "deferred, deliberately"), so the
-# call sites below are the raw declaration plus Clay's own macro
-# transliterations. If this reads as clunky, that is accurate reporting
-# rather than a gap -- there is now a real call site to judge the question
-# against, which is exactly what the ADR said to wait for.
+# **Rewritten 2026-08-23 (burl #212).** This file used to carry a warning
+# that it was not an example of the API this shard would ship, because
+# config ergonomics were ADR-deferred and the call sites below were the raw
+# declaration plus Clay's macro transliterations. They were, and it did read
+# as clunky. The ADR's deferral is now decided -- see its 2026-08-23
+# amendment -- and these are the shipping call sites.
+#
+# The transliteration is still there, still correct, and still what this
+# sits on: `ClayCR.element(ClayCR.declaration(...))` is one overload away
+# and `examples/burl_pane_row.cr` quotes the before-and-after side by side.
 
-require "../src/clay_cr"
+require "../src/clay-cr"
 
 # Clay does not draw, so there is no window here and nothing to open. That
 # is the property that makes it worth binding: layout is pure computation,
@@ -43,38 +47,33 @@ ClayCR::Context.open(width: 800, height: 600) do |context|
   commands = ClayCR::RenderCommands.new(context.layout do
     # Outer box: 16px padding all round, 8px between children, laid out
     # left to right, sized to fit its contents.
-    ClayCR.element(ClayCR.declaration(
-      id: ClayCR.id("Outer"),
-      layout: ClayCR.layout(
-        padding: ClayCR.padding(16),
-        child_gap: 8,
-        width: ClayCR::Sizing.fit,
-        height: ClayCR::Sizing.fit,
-      ),
-      background_color: ClayCR.color(32, 32, 40),
-    )) do
+    ClayCR.element(
+      id: "Outer",
+      padding: 16,
+      child_gap: 8,
+      width: ClayCR.fit,
+      height: ClayCR.fit,
+      background: ClayCR.color(32, 32, 40),
+    ) do
       # First inner box: a fixed 120x40 rectangle with rounded corners.
-      ClayCR.element(ClayCR.declaration(
-        id: ClayCR.id("BoxA"),
-        layout: ClayCR.layout(
-          width: ClayCR::Sizing.fixed(120),
-          height: ClayCR::Sizing.fixed(40),
-        ),
-        background_color: ClayCR.color(220, 80, 60),
-        corner_radius: ClayCR.corner_radius(6),
-      )) { }
+      # A leaf, so no block at all -- the empty `{ }` this used to end with
+      # was the transliteration's, not Clay's.
+      ClayCR.element(
+        id: "BoxA",
+        width: 120,
+        height: 40,
+        background: ClayCR.color(220, 80, 60),
+        corner_radius: 6,
+      )
 
       # Second inner box, holding the one text node. It sizes to fit the
       # text, so its width is whatever the measure function above returned.
-      ClayCR.element(ClayCR.declaration(
-        id: ClayCR.id("BoxB"),
-        layout: ClayCR.layout(padding: ClayCR.padding(8)),
-        background_color: ClayCR.color(60, 90, 200),
-      )) do
-        ClayCR.text("Hello, Clay", ClayCR::Text.config(
-          font_size: 20,
-          color: ClayCR.color(255, 255, 255),
-        ))
+      ClayCR.element(
+        id: "BoxB",
+        padding: 8,
+        background: ClayCR.color(60, 90, 200),
+      ) do
+        ClayCR.text("Hello, Clay", font_size: 20, color: ClayCR.color(255, 255, 255))
       end
     end
   end)
