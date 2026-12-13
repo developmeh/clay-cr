@@ -28,14 +28,16 @@
 # be able to act on, not a programmer error to panic over. And a raise here
 # would be worse than useless -- the frame underneath is C.
 #
-# ## One context is current, and this shard cannot change which
+# ## One context is current, and `Context` does not switch back
 #
 # `Clay_Initialize` calls `Clay_SetCurrentContext` internally, so the most
 # recently constructed `Context` is the one Clay will act on.
-# `Clay_SetCurrentContext` itself is **not bound** (it is outside ADR-0001
-# item 2's surface), so there is no way to switch back to an older context.
-# Rather than let that be a silent wrong-context frame -- exactly the class
-# of silent-wrong-answer failure this shard is built to avoid -- `#layout`
+# `LibClay.set_current_context` is bound at the FFI layer, but `Context`
+# does not use it to switch back to an older context: Clay's measure
+# function is process-global (see below), so the older context's would have
+# to be restored with it, and nothing here does that yet. Rather than let
+# that be a silent wrong-context frame -- exactly the class of
+# silent-wrong-answer failure this shard is built to avoid -- `#layout`
 # raises `Context::NotCurrent` when it is not the live one.
 #
 # ## Clay's measure function is process-global
@@ -49,9 +51,8 @@
 # ## Why freeing the current context does not free its arena immediately
 #
 # `Clay__currentContext` is a raw `Clay_Context *` into the arena, and
-# `Clay_SetCurrentContext` is not part of the bound surface, so there is no
-# way to tell Clay "that context is gone". Two exported functions then read
-# through that pointer before any new context exists:
+# `#free` does not reset it. Two exported functions then read through that
+# pointer before any new context exists:
 #
 #     Clay_MinMemorySize()   ext/clay.h:3875 -- currentContext->maxElementCount
 #     Clay_Initialize(...)   ext/clay.h:3992 -- oldContext->maxElementCount
@@ -67,6 +68,12 @@
 # `Clay_Initialize`, once Clay's global points somewhere else. The cost is
 # one arena's worth of address space held after the last context is freed.
 # The alternative is a crash in a function that looks like a pure query.
+#
+# `LibClay.set_current_context` has been bound since this was written, and
+# calling it with a null pointer before releasing the arena makes both of
+# those functions safe again. `#free` could do that and release the arena
+# at once; the retired-arena path is kept for 0.1.0 because it is the one
+# the spec suite covers.
 require "./lib_clay"
 require "./arena"
 require "./text"
@@ -497,8 +504,8 @@ module ClayCR
       return if current?
       raise NotCurrent.new(
         "Another ClayCR::Context was created after this one and is the one " \
-        "Clay will act on. Clay_SetCurrentContext is not part of the bound " \
-        "surface (ADR-0001 item 2), so there is no way to switch back."
+        "Clay will act on. ClayCR::Context does not switch back to an " \
+        "older context."
       )
     end
 

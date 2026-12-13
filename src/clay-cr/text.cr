@@ -240,10 +240,9 @@ module ClayCR
 
     # A `Clay_TextElementConfig`, spelled out.
     #
-    # This mirrors Clay's own `CLAY_TEXT_CONFIG` macro rather than proposing
-    # an ergonomics scheme -- ADR-0001 leaves config ergonomics
-    # (NamedTuple vs builder vs mapped struct) open on purpose, and this
-    # file does not close it.
+    # This mirrors Clay's own `CLAY_TEXT_CONFIG` macro. The keyword-argument
+    # spelling that sits on top of it is `ClayCR.text(string, font_size: ...)`
+    # in `sugar.cr`.
     def config(
       font_id : Int = 0,
       font_size : Int = 0,

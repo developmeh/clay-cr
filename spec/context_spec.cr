@@ -61,7 +61,7 @@ describe ClayCR::Context do
       begin
         second.current?.should be_true
         first.current?.should be_false
-        expect_raises(ClayCR::Context::NotCurrent, /Clay_SetCurrentContext is not part/) do
+        expect_raises(ClayCR::Context::NotCurrent, /does not switch back/) do
           first.layout { }
         end
       ensure

@@ -4,9 +4,9 @@
 # lands, because the Crystal side names it by absolute path rather than
 # resolving it through `-l`/`-L`:
 #
-#     src/clay_cr/lib_clay.cr:  @[Link(ldflags: "#{__DIR__}/../../ext/libclay.a")]
+#     src/clay-cr/lib_clay.cr:  @[Link(ldflags: "#{__DIR__}/../../ext/libclay.a")]
 #
-# `__DIR__` is `<shard>/src/clay_cr`, so `../../ext/libclay.a` is this
+# `__DIR__` is `<shard>/src/clay-cr`, so `../../ext/libclay.a` is this
 # directory whether the shard is the root project or vendored under some
 # consumer's `lib/clay-cr/`. That is the same trick cr-cmark-gfm uses and
 # it is the reason this Makefile must not "helpfully" install elsewhere.

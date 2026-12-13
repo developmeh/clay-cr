@@ -6,9 +6,15 @@
 # why the pin is a tag and not `main`, and for what the binding is and
 # is not allowed to assume about the surface underneath it.
 #
-# Right now this is the raw FFI layer and nothing else. The block-based
-# element API (ADR item 3) and the render-command variant (item 8) are
-# not written yet.
+# Three layers, each usable without the one above it:
+#
+#   - `LibClay` (`lib_clay.cr`): the raw FFI surface, one `fun` per
+#     exported Clay function.
+#   - `ClayCR::Context`, `ClayCR.element`, `ClayCR.text` and the typed
+#     `ClayCR::RenderCommands` (`context.cr`, `element.cr`, `text.cr`,
+#     `render_command.cr`): arena ownership, block-scoped nesting that
+#     closes in `ensure`, and render commands as Crystal structs.
+#   - The keyword-argument overloads in `sugar.cr`.
 
 require "./clay-cr/lib_clay"
 require "./clay-cr/arena"
