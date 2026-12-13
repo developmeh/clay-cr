@@ -31,7 +31,9 @@ die() { echo "release.sh: $*" >&2; exit 1; }
 step() { echo "-- $*"; }
 
 branch=${RELEASE_BRANCH:-master}
-read -r -a remotes <<< "${RELEASE_REMOTES:-$(git remote | tr '\n' ' ')}"
+# Every configured remote, origin first: it is home, and if a push is
+# going to be refused it should be refused there before a mirror has the tag.
+read -r -a remotes <<< "${RELEASE_REMOTES:-$( { git remote | grep -x origin; git remote | grep -vx origin; } | tr '\n' ' ')}"
 
 shard_version() { sed -n 's/^version: *//p' shard.yml; }
 pin() { sed -n "s/^$1=//p" ext/clay.pin; }
