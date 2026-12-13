@@ -1,0 +1,27 @@
+# Runs on the GitHub mirror.
+name: CI
+on:
+  push:
+  pull_request:
+jobs:
+  spec:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        crystal: ["1.14.0", latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: ${{ matrix.crystal }}
+      - name: Build libclay.a
+        run: make -C ext
+      - name: Specs
+        run: crystal spec --no-color
+      - name: Format
+        if: matrix.crystal == 'latest' && matrix.os == 'ubuntu-latest'
+        run: crystal tool format --check
+      - name: Examples
+        run: for example in examples/*.cr; do crystal run "$example"; done

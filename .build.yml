@@ -1,0 +1,25 @@
+# builds.sr.ht: build the C archive, run the specs and the examples on
+# every push.
+#
+# Alpine is musl, and the struct-layout spec has only been verified
+# against glibc on x86_64-linux, so a failure here on first run is
+# information about the binding rather than about this file.
+image: alpine/edge
+packages:
+  - crystal
+  - shards
+  - make
+  - gcc
+  - musl-dev
+sources:
+  - https://git.sr.ht/~ninjapanzer/clay-cr
+tasks:
+  - build: |
+      cd clay-cr
+      make -C ext
+  - spec: |
+      cd clay-cr
+      crystal spec --no-color
+  - examples: |
+      cd clay-cr
+      for example in examples/*.cr; do crystal run "$example"; done
