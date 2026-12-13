@@ -116,7 +116,9 @@ A published version is not moved. Pick the next version."
 
     [ "${#remotes[@]}" -gt 0 ] || die "no git remotes to release to"
     for remote in "${remotes[@]}"; do
-        step "remote $remote has nothing this checkout lacks"
+        step "remote $remote is reachable and has nothing this checkout lacks"
+        git ls-remote "$remote" >/dev/null 2>&1 \
+            || die "cannot reach remote $remote ($(git remote get-url "$remote" 2>/dev/null || echo 'not configured'))"
         git fetch -q "$remote" "$branch" 2>/dev/null || {
             echo "   $remote has no $branch yet; the release will create it"
             continue

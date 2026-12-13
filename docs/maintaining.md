@@ -130,7 +130,7 @@ Write the changelog entry under `## Unreleased` as you work.
 - Clay is pinned to a release tag, and the README and the changelog
   entry name it
 - the tag is not already used for another commit, here or on a remote
-- no remote has commits this checkout lacks
+- every remote is reachable, and none has commits this checkout lacks
 - `ext/clay.h` is upstream's file (`just upstream-verify`)
 - `just check` and `just fmt-check`
 
