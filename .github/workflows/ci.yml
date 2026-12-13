@@ -1,10 +1,10 @@
-# Runs on the GitHub mirror.
+# Runs on the GitHub mirror, on every push and pull request.
 name: CI
 on:
   push:
   pull_request:
 jobs:
-  spec:
+  check:
     strategy:
       fail-fast: false
       matrix:
@@ -16,12 +16,17 @@ jobs:
       - uses: crystal-lang/install-crystal@v1
         with:
           crystal: ${{ matrix.crystal }}
-      - name: Build libclay.a
-        run: make -C ext
-      - name: Specs
-        run: crystal spec --no-color
+      - name: Install just
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then
+            brew install just
+          else
+            sudo apt-get update -q && sudo apt-get install -y -q just
+          fi
+      # The archive, the pin, the bound functions, the struct-layout spec,
+      # the suite and the examples. One definition, in the justfile.
+      - name: Check
+        run: just check
       - name: Format
         if: matrix.crystal == 'latest' && matrix.os == 'ubuntu-latest'
-        run: crystal tool format --check
-      - name: Examples
-        run: for example in examples/*.cr; do crystal run "$example"; done
+        run: just fmt-check

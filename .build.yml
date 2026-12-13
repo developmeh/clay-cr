@@ -1,9 +1,10 @@
-# builds.sr.ht: build the C archive, run the specs and the examples on
-# every push.
+# builds.sr.ht: run `just check` on every push. That is the archive, the
+# pin, the bound functions, the struct-layout spec, the suite and the
+# examples, the same list the GitHub workflow runs.
 #
 # Alpine is musl, and the struct-layout spec has only been verified
-# against glibc on x86_64-linux, so a failure here on first run is
-# information about the binding rather than about this file.
+# against glibc on x86_64-linux and on macOS, so a failure here on first
+# run is information about the binding rather than about this file.
 image: alpine/edge
 packages:
   - crystal
@@ -11,15 +12,12 @@ packages:
   - make
   - gcc
   - musl-dev
+  - bash
+  - git
+  - just
 sources:
   - https://git.sr.ht/~ninjapanzer/clay-cr
 tasks:
-  - build: |
+  - check: |
       cd clay-cr
-      make -C ext
-  - spec: |
-      cd clay-cr
-      crystal spec --no-color
-  - examples: |
-      cd clay-cr
-      for example in examples/*.cr; do crystal run "$example"; done
+      just check

@@ -1,0 +1,107 @@
+# Follows upstream Clay without anyone remembering to look.
+#
+# Every Monday, and whenever the pin or the tooling changes:
+#
+#   1. ext/clay.h is compared with upstream at the pinned commit, byte
+#      for byte. A vendored file that drifted fails here.
+#   2. Upstream's newest release tag is compared with the pin. If they
+#      are the same, that is the whole run.
+#   3. If upstream has a newer release, the run takes it the way a person
+#      would (`just upstream-update TAG`), pushes the result to a branch
+#      named `upstream/TAG`, opens a pull request that says whether the
+#      checks pass, and then fails, so the run shows up as needing a look.
+#
+# It never touches master and never tags. Taking the update is a merge,
+# and a release is `just release`, both by a person.
+name: Upstream
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/upstream.yml
+      - tools/upstream.sh
+      - ext/clay.pin
+      - ext/clay.h
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  follow:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: crystal-lang/install-crystal@v1
+      - name: Install just
+        run: sudo apt-get update -q && sudo apt-get install -y -q just
+
+      - name: The vendored header is upstream's
+        run: just upstream-verify
+
+      - name: Look for a newer release
+        id: newer
+        run: |
+          # `outdated` prints the tag and exits 1 when there is one. Exit 1
+          # with nothing printed is a failure to ask, not an answer.
+          if tag=$(tools/upstream.sh outdated); then
+            echo "tag=" >> "$GITHUB_OUTPUT"
+            echo "Clay is up to date at $(sed -n 's/^ref=//p' ext/clay.pin)." >> "$GITHUB_STEP_SUMMARY"
+          elif [ -n "$tag" ]; then
+            echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          else
+            exit 1
+          fi
+
+      - name: Take the new release on a branch
+        if: steps.newer.outputs.tag != ''
+        env:
+          TAG: ${{ steps.newer.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          was=$(sed -n 's/^ref=//p' ext/clay.pin)
+          set +e
+          just upstream-fetch "$TAG" > fetch.log 2>&1
+          just upstream-check > check.log 2>&1
+          status=$?
+          set -e
+
+          {
+            echo "Upstream Clay released $TAG. This shard vendors $was."
+            echo
+            if [ "$status" -eq 0 ]; then
+              echo "**Every check passes against $TAG.** Read the struct-layout diff, then merge."
+            else
+              echo "**The checks do not pass against $TAG.** The binding needs work before this merges."
+              echo "The end of the log is below."
+            fi
+            echo
+            echo "To continue locally: \`git switch upstream/$TAG && just upstream-check\`."
+            echo "docs/maintaining.md has the rest."
+            echo
+            echo "### What changed in the header"
+            echo
+            echo '```'
+            cat fetch.log
+            echo '```'
+            echo
+            echo "### \`just upstream-check\`"
+            echo
+            echo '```'
+            tail -n 60 check.log
+            echo '```'
+          } > body.md
+          cat body.md >> "$GITHUB_STEP_SUMMARY"
+
+          git switch -c "upstream/$TAG"
+          git add ext/clay.h ext/clay.pin spec/struct_layout_spec.cr
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -q -m "Vendor Clay $TAG"
+          git push -q --force origin "upstream/$TAG"
+          gh pr create --base "$GITHUB_REF_NAME" \
+              --head "upstream/$TAG" --title "Clay $TAG" --body-file body.md \
+            || echo "No pull request was opened. Either one is already open for upstream/$TAG, or this repository does not let Actions open them (Settings, Actions, General)." >> "$GITHUB_STEP_SUMMARY"
+
+          echo "::error::Upstream Clay $TAG is newer than the pinned $was. See the branch upstream/$TAG."
+          exit 1
