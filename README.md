@@ -95,7 +95,7 @@ commands.
 
 | | |
 |---|---|
-| Clay | v0.14, pinned. `main` has moved since and is not supported. |
+| Clay | v0.14, pinned in `ext/clay.pin` and verified against upstream. `main` has moved since and is not supported. |
 | Crystal | >= 1.14.0. CI runs the suite on 1.14.0 and on the latest release. |
 | Platforms | CI runs on Linux and macOS. Others are untested. |
 
@@ -110,13 +110,19 @@ minor versions.
 ## Development
 
 ```sh
-make -C ext        # build ext/libclay.a; shards does not do this for the root project
-crystal spec
-crystal run examples/hello_world.cr
+just             # list the tasks
+just check       # build ext/libclay.a, run the suite and the examples
 ```
 
-With Nix, `nix develop` gives you Crystal, make and a compiler and
+Without `just`: `make -C ext`, then `crystal spec`. shards does not build
+the archive for the root project, only for dependencies.
+
+With Nix, `nix develop` gives you Crystal, make, just and a compiler and
 builds the archive on entry. `nix flake check` runs the suite.
+
+`docs/maintaining.md` covers the two maintenance loops: following
+upstream Clay (`just upstream-update`) and cutting a release
+(`just release`).
 
 ## Examples
 
