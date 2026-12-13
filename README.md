@@ -133,6 +133,10 @@ builds the archive on entry. `nix flake check` runs the suite.
 design record: which surface is bound and why, how nesting, callbacks,
 text and the arena are handled, and what implementing it found wrong.
 
+`clay-cr.burl` is the notebook the design was worked out in. It is a
+single file that also reads as a ZIP archive, so `unzip clay-cr.burl`
+gives the notes as markdown.
+
 ## Contributing
 
 The repository lives at <https://git.sr.ht/~ninjapanzer/clay-cr>.
