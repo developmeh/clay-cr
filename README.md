@@ -96,8 +96,8 @@ commands.
 | | |
 |---|---|
 | Clay | v0.14, pinned. `main` has moved since and is not supported. |
-| Crystal | `shard.yml` allows >= 1.14.0. The suite was last run on 1.21.1. |
-| Platforms | Verified on x86_64-linux. Others are untested. |
+| Crystal | >= 1.14.0. CI runs the suite on 1.14.0 and on the latest release. |
+| Platforms | CI runs on Linux and macOS. Others are untested. |
 
 The struct layout assertions in `spec/struct_layout_spec.cr` are
 generated from the vendored header, so a Clay bump that moves a struct
