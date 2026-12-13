@@ -57,7 +57,11 @@
           # of this shard has a declared compiler rather than an implied
           # one. Note it is `pkgs.gcc`, the *wrapper* -- `gcc-unwrapped`
           # would shadow it with a compiler that cannot find libc.
-          packages = with pkgs; [ crystal shards gcc gnumake ];
+          #
+          # `just` and `git` are for the maintenance tasks in the justfile:
+          # following upstream Clay and cutting a release. Neither is
+          # needed to build or test.
+          packages = with pkgs; [ crystal shards gcc gnumake just git ];
 
           # Clay needs no LIBRARY_PATH and no C_INCLUDE_PATH. It has
           # zero dependencies beyond libc, its header sits in this repo,
