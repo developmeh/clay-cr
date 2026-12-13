@@ -283,7 +283,12 @@ module ClayCR
   # pointer C sees is this frame's stack slot and cannot outlive the call.
   # Clay copies everything it wants out of it inside
   # `Clay__ConfigureOpenElementPtr`, so nothing dangles afterwards.
+  #
+  # Raises `Context::NotCurrent` when no context is live. Without one,
+  # `Clay__OpenElement` dereferences a null `Clay__currentContext`, and that
+  # is a segfault rather than an error Clay can report.
   def element(declaration : LibClay::ElementDeclaration = LibClay::ElementDeclaration.new, &) : Nil
+    Context.current!
     configuration = declaration
     LibClay.open_element
     begin
@@ -308,8 +313,11 @@ module ClayCR
   #     `textElementData` (`ext/clay.h:2004`) and slices it into the render
   #     commands at the end of the frame. `Context#retain` holds the Crystal
   #     `String` until then.
+  #
+  # Raises `Context::NotCurrent` when no context is live, for the same
+  # reason `element` does.
   def text(text : String, config : LibClay::TextElementConfig = LibClay::TextElementConfig.new) : Nil
-    Context.current.try &.retain(text)
+    Context.current!.retain(text)
     LibClay.open_text_element(clay_string(text), LibClay.store_text_element_config(config))
   end
 

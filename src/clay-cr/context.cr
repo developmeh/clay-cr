@@ -175,8 +175,9 @@ module ClayCR
     # :ditto:
     def self.current! : Context
       @@current || raise NotCurrent.new(
-        "No ClayCR::Context has been created yet. Clay's element functions " \
-        "all read a current context and dereference it without a null check."
+        "No ClayCR::Context is live: none has been created, or the current " \
+        "one was freed. Clay's element functions all read a current context " \
+        "and dereference it without a null check."
       )
     end
 

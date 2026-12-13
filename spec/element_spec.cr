@@ -285,4 +285,31 @@ describe "ClayCR.element" do
       ClayCR.id("Row", 3).offset.should eq 3_u32
     end
   end
+
+  describe "with no live context" do
+    # `Clay__OpenElement` and `Clay__OpenTextElement` dereference
+    # `Clay__currentContext` without a null check, so before this was
+    # guarded the two calls below were a segfault, not a failing example.
+    it "raises from element instead of reaching Clay" do
+      ClayCR::Context.current.should be_nil
+      expect_raises(ClayCR::Context::NotCurrent) do
+        ClayCR.element(id: "Orphan", width: 10, height: 10)
+      end
+    end
+
+    it "raises from text instead of reaching Clay" do
+      ClayCR::Context.current.should be_nil
+      expect_raises(ClayCR::Context::NotCurrent) do
+        ClayCR.text("orphan")
+      end
+    end
+
+    it "raises after the only context has been freed" do
+      context = ClayCR::Context.new(100, 100)
+      context.free
+      expect_raises(ClayCR::Context::NotCurrent) do
+        ClayCR.element { }
+      end
+    end
+  end
 end
