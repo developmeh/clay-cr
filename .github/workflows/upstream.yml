@@ -60,8 +60,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           was=$(sed -n 's/^ref=//p' ext/clay.pin)
+          if ! just upstream-fetch "$TAG" > fetch.log 2>&1; then
+            cat fetch.log
+            echo "::error::Could not vendor Clay $TAG. Nothing was pushed."
+            exit 1
+          fi
           set +e
-          just upstream-fetch "$TAG" > fetch.log 2>&1
           just upstream-check > check.log 2>&1
           status=$?
           set -e
