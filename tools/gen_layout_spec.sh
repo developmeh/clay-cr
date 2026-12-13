@@ -21,12 +21,13 @@
 # Environment:
 #     CC           C compiler to use (default: cc)
 #     CLAY_COMMIT  upstream commit recorded in the header comment
+#                  (default: the commit in ext/clay.pin)
 
 set -euo pipefail
 
 repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 cc_bin=${CC:-cc}
-clay_commit=${CLAY_COMMIT:-b25a31c1a152915cd7dd6796e6592273e5a10aac}
+clay_commit=${CLAY_COMMIT:-$(sed -n 's/^commit=//p' "$repo_root/ext/clay.pin")}
 
 probe_src="$repo_root/ext/layout_probe.c"
 clay_header="$repo_root/ext/clay.h"
@@ -62,7 +63,11 @@ trap 'rm -rf "$work"' EXIT
 
 # -- Provenance, read out of the vendored header rather than assumed ---------
 clay_version=$(sed -n '1s|^// VERSION: *||p' "$clay_header")
-clay_sha=$(sha256sum "$clay_header" | cut -d' ' -f1)
+if command -v sha256sum >/dev/null 2>&1; then
+    clay_sha=$(sha256sum "$clay_header" | cut -d' ' -f1)
+else
+    clay_sha=$(shasum -a 256 "$clay_header" | cut -d' ' -f1)
+fi
 clay_lines=$(wc -l < "$clay_header" | tr -d ' ')
 n_enums=$(awk -F'\t' '$1=="ENUM"'   "$work/layout.tsv" | wc -l | tr -d ' ')
 n_types=$(awk -F'\t' '$1=="STRUCT"||$1=="UNION"' "$work/layout.tsv" | wc -l | tr -d ' ')

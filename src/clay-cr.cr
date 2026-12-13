@@ -1,7 +1,8 @@
 # clay-cr -- Crystal bindings to Clay (github.com/nicbarker/clay).
 #
-# Clay is vendored at `ext/clay.h`, pinned to tag **v0.14**
-# (b25a31c1a152915cd7dd6796e6592273e5a10aac). See
+# Clay is vendored at `ext/clay.h`, pinned to an upstream release tag.
+# `ext/clay.pin` says which one, and `docs/maintaining.md` says how it
+# moves. See
 # `docs/adr/0001-bind-clays-exported-functions-pinned-to-v0.14.md` for
 # why the pin is a tag and not `main`, and for what the binding is and
 # is not allowed to assume about the surface underneath it.
@@ -25,12 +26,28 @@ require "./clay-cr/sugar"
 require "./clay-cr/render_command"
 
 module ClayCR
-  VERSION = "0.1.0"
+  # Read from shard.yml when the program compiles, so the constant and the
+  # shard cannot disagree and a release changes one file.
+  VERSION = {{ read_file("#{__DIR__}/../shard.yml").lines.select(&.starts_with?("version:")).first.split(":")[1].strip }}
 
-  # The Clay release this binding was transcribed against. Asserted
-  # rather than remembered: `spec/struct_layout_spec.cr` is generated
-  # from this exact header, so a version bump that changes a struct
-  # fails the suite instead of corrupting a layout at runtime.
-  CLAY_VERSION = "v0.14"
-  CLAY_COMMIT  = "b25a31c1a152915cd7dd6796e6592273e5a10aac"
+  # The upstream Clay this shard vendors: the ref `ext/clay.h` was taken
+  # at and the commit that ref named. Both are read from `ext/clay.pin`
+  # when the program compiles; `just upstream-fetch` is the only thing
+  # that writes that file, and `spec/upstream_pin_spec.cr` fails if the
+  # header is not the one it describes.
+  #
+  # `spec/struct_layout_spec.cr` is generated from this exact header, so
+  # a bump that changes a struct fails the suite instead of corrupting a
+  # layout at runtime.
+  {% begin %}
+    {% pin = {} of StringLiteral => StringLiteral %}
+    {% for line in read_file("#{__DIR__}/../ext/clay.pin").lines %}
+      {% unless line.starts_with?("#") || line.strip.empty? %}
+        {% pin[line.split("=")[0]] = line.split("=")[1].strip %}
+      {% end %}
+    {% end %}
+    CLAY_VERSION = {{ pin["ref"] }}
+    CLAY_COMMIT  = {{ pin["commit"] }}
+    CLAY_SHA256  = {{ pin["sha256"] }}
+  {% end %}
 end
