@@ -9,9 +9,9 @@
 #
 # Why this file is generated and not written by hand:
 #
-#   ADR-0001 item 7 asserts struct layout against the C side because burl
-#   already paid for the alternative once — a raylib-cr/raylib mismatch that
-#   presented as struct-layout corruption at runtime, not as a build error.
+#   ADR-0001 item 7 asserts struct layout against the C side because the
+#   alternative is a binding/library mismatch that presents as struct-layout
+#   corruption at runtime, not as a build error.
 #   Transcribing offsets into a spec by hand would move that risk rather than
 #   remove it: a typo here makes a genuine mismatch pass. Every number below
 #   came out of the C compiler.

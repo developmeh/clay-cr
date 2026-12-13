@@ -1,24 +1,24 @@
 require "./spec_helper"
 require "../src/clay-cr"
 
-# burl #212 -- the ergonomics layer, asserted against the layer it sits on.
+# The ergonomics layer, asserted against the layer it sits on.
 #
 # The point of nearly every example here is **equivalence**: the sugar must
 # produce the identical `Clay_ElementDeclaration`, and therefore the
 # identical frame, as the transliterated spelling underneath it. A sugar
 # that quietly means something slightly different is worse than no sugar,
-# because the transliteration is what the struct-layout assertions and the
-# burl pixel diffs were established against.
+# because the transliteration is what the struct-layout assertions were
+# established against.
 #
 # The exceptions are the last two describes, and they are the ones that
 # would catch a *redesign* rather than a typo:
 #
 #   - the `ensure`-close still balances the element stack, which is the
-#     property #212 named non-negotiable (v0.14 runs no balance check, so
+#     property ADR-0001 names non-negotiable (v0.14 runs no balance check, so
 #     an escaped open is a silently wrong frame);
 #   - configure still runs before any child is opened, which is what keeps
 #     anonymous child ids distinct. A deferred-configure design -- the
-#     block-configured builder #212 rejected -- passes every geometry
+#     block-configured builder ADR-0001 rejected -- passes every geometry
 #     example above and fails that one.
 #
 # No display, no GPU (ADR-0001's decision driver).
@@ -126,9 +126,9 @@ describe "ClayCR.element, keyword form" do
     end
 
     # `ClayCR.element { }` and `ClayCR.text("Hello")` predate this layer and
-    # resolve to the transliterated overloads. Asserted because burl's
-    # vendoring (#207) is reading this repo while the sugar lands: adding
-    # overloads must not move an existing call site.
+    # resolve to the transliterated overloads. Asserted because code written
+    # against the transliteration already exists: adding overloads must not
+    # move an existing call site.
     it "leaves the pre-existing no-argument spellings alone" do
       ClayCR::Context.open(800, 600) do |context|
         context.measure_text do |slice, config|
@@ -199,8 +199,9 @@ describe "ClayCR.element, keyword form" do
     # An element with alpha 0 emits no rectangle at all
     # (Clay__ConfigureOpenElementPtr, ext/clay.h:2041), which is what makes
     # `ClayCR.element(width: 20)` usable as a spacer -- it occupies space
-    # and produces nothing to filter out of the command list. burl's pane
-    # row uses exactly this for the gutter beside the CONTEXT column.
+    # and produces nothing to filter out of the command list.
+    # `examples/pane_row.cr` uses exactly this for the gutter beside its
+    # fixed right-hand column.
     it "emits no rectangle for an element with no background" do
       ClayCR::Context.open(800, 600) do |context|
         context.layout do
@@ -227,7 +228,7 @@ describe "ClayCR.element, keyword form" do
       end
     end
 
-    # burl's settings panel centres its controls with `child_align_y:
+    # `examples/settings_form.cr` centres its controls with `child_align_y:
     # :center`, and that one argument is the whole reason its geometry
     # reproduces. A symbol that reached the wrong member would put every
     # control at the top of its row.
@@ -316,7 +317,7 @@ describe "ClayCR.text, keyword form" do
 end
 
 describe "what the sugar must not change" do
-  # #212's non-negotiable. Identical in shape to element_spec's assertion,
+  # ADR-0001's non-negotiable. Identical in shape to element_spec's assertion,
   # against the sugar, because the sugar is what a caller will actually
   # write: raise inside a nested block, catch it *inside the same frame*,
   # and check that the next element is the open element's sibling and not
@@ -349,7 +350,8 @@ describe "what the sugar must not change" do
   end
 
   # The property that rejected the block-configured builder, asserted so
-  # that reintroducing one fails here rather than in a burl golden.
+  # that reintroducing one fails here rather than in a consumer's golden
+  # images.
   #
   # An anonymous element's id is `Clay__HashNumber(childIndex, parent->id)`
   # (ext/clay.h:1757), and the parent's id is attached during

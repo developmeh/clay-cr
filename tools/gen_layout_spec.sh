@@ -6,7 +6,7 @@
 # boundary to be asserted against the C side. Writing those assertions by hand
 # would relocate the transcription risk rather than remove it: a typo'd offset
 # in the spec makes a real mismatch pass, silently, which is precisely the
-# raylib-cr failure the item exists to catch. So this script compiles
+# failure the item exists to catch. So this script compiles
 # ext/layout_probe.c against the vendored ext/clay.h, reads the numbers the
 # compiler reports, and writes the spec.
 #
@@ -154,9 +154,9 @@ BEGIN {
     print "#"
     print "# Why this file is generated and not written by hand:"
     print "#"
-    print "#   ADR-0001 item 7 asserts struct layout against the C side because burl"
-    print "#   already paid for the alternative once — a raylib-cr/raylib mismatch that"
-    print "#   presented as struct-layout corruption at runtime, not as a build error."
+    print "#   ADR-0001 item 7 asserts struct layout against the C side because the"
+    print "#   alternative is a binding/library mismatch that presents as struct-layout"
+    print "#   corruption at runtime, not as a build error."
     print "#   Transcribing offsets into a spec by hand would move that risk rather than"
     print "#   remove it: a typo here makes a genuine mismatch pass. Every number below"
     print "#   came out of the C compiler."

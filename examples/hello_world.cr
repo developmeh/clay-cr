@@ -1,24 +1,14 @@
-# The spike ADR-0001 was written to be checked against.
-#
-# Its whole job is the (A)-priority todo in `clay-cr.burl`: *init an arena,
-# nest two boxes with one text node, print the render commands -- before any
-# ergonomics*. It is deliberately small enough to throw away, and it is the
-# thing that turns the ADR from a plausible design into a checked one.
+# The smallest complete program: init an arena, nest two boxes with one
+# text node, print the render commands.
 #
 # Run it:
 #
-#     nix develop -c crystal run examples/hello_world.cr
+#     crystal run examples/hello_world.cr
 #
-# **Rewritten 2026-08-23 (burl #212).** This file used to carry a warning
-# that it was not an example of the API this shard would ship, because
-# config ergonomics were ADR-deferred and the call sites below were the raw
-# declaration plus Clay's macro transliterations. They were, and it did read
-# as clunky. The ADR's deferral is now decided -- see its 2026-08-23
-# amendment -- and these are the shipping call sites.
-#
-# The transliteration is still there, still correct, and still what this
-# sits on: `ClayCR.element(ClayCR.declaration(...))` is one overload away
-# and `examples/burl_pane_row.cr` quotes the before-and-after side by side.
+# These are the shipping call sites. The transliteration of Clay's macros
+# is still there underneath, still correct, and one overload away:
+# `ClayCR.element(ClayCR.declaration(...))`. `examples/pane_row.cr` quotes
+# the two spellings side by side.
 
 require "../src/clay-cr"
 

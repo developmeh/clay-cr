@@ -1,11 +1,11 @@
-# The ergonomics layer ADR-0001 deferred, chosen against burl's call sites
-# (burl #212, under epic #206).
+# The ergonomics layer ADR-0001 deferred, chosen against real call sites.
 #
 # ADR-0001's "deferred, deliberately" listed three candidates -- NamedTuple
 # vs builder vs mapped struct -- and said to decide "after the spike, when
 # there is a real call site to judge against". All three were written
-# against the two burl surfaces in `examples/`, and the ADR's sixth dated
-# block records what the other two did. This file is the one that won:
+# against the two application surfaces in `examples/` (`pane_row.cr` and
+# `settings_form.cr`), and the ADR's sixth dated block records what the
+# other two did. This file is the one that won:
 # **flattened keyword arguments, checked by the compiler, on top of the
 # transliteration rather than instead of it.**
 #
@@ -22,7 +22,7 @@
 # **The control flow is unchanged.** Every method here ends by calling
 # `ClayCR.element(declaration) { ... }` in `element.cr`, so open, configure,
 # yield and the `ensure`-close are the *same code*, not a re-implementation
-# of it. That is the disqualifier the ticket named as non-negotiable: v0.14
+# of it. That is the disqualifier the ADR names as non-negotiable: v0.14
 # runs no open/close balance check, so a spelling that can leak an open
 # element produces a silently wrong frame or a segfault inside
 # `Clay__SizeContainersAlongAxis`. This spelling cannot leak one, for the
@@ -43,13 +43,14 @@
 # keep their defaults and their behaviour. `ClayCR.element { }` and
 # `ClayCR.text("Hello")` still resolve to the transliterated overloads, and
 # would build identical declarations if they resolved here instead. That is
-# deliberate: burl's vendoring (#207) is reading this repo while this lands.
+# deliberate: code written against the transliteration keeps compiling and
+# keeps meaning the same thing.
 #
 # ## Where the sugar stops
 #
 # The flattened arguments cover `id`, `layout` and `backgroundColor` --
-# the fields burl's surfaces actually set. The other six config structs
-# (`clip`, `border`, `floating`, `image`, `aspectRatio`, `custom`) are
+# the fields the two example surfaces actually set. The other six config
+# structs (`clip`, `border`, `floating`, `image`, `aspectRatio`, `custom`) are
 # forwarded **as their `LibClay` structs**, not flattened, because
 # flattening them collides: `border` has a `width` and so does `sizing`,
 # and one `width:` argument meaning two things is precisely the
@@ -158,8 +159,9 @@ module ClayCR
 
   # The same element with no children.
   #
-  # Not a convenience: burl's pane row and settings panel are mostly leaves,
-  # and `)) { }` at the end of every one of them was a third of what made
+  # Not a convenience: the pane row and settings form in `examples/` are
+  # mostly leaves, and `)) { }` at the end of every one of them was a third
+  # of what made
   # the transliterated spelling hard to read. A leaf is still opened and
   # closed by the block form below, so it inherits the `ensure` rather than
   # taking a shortcut around it.

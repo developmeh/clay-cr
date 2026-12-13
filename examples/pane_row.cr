@@ -1,32 +1,30 @@
-# burl #212's first judging surface: the pane row, laid out by Clay and
-# compared against burl's hand arithmetic exactly.
+# A four-pane editor window, laid out by Clay and compared against the
+# same layout computed by hand, exactly.
 #
-#     nix develop -c crystal run examples/burl_pane_row.cr
+#     crystal run examples/pane_row.cr
 #
-# The settings panel (`burl_settings_diff.cr`) was #190's surface and it
-# scored 0 -- but it is one column of boxes, and #190's own conclusion was
-# that it scored 0 *because* it did not need a layout engine. The pane row
-# is the opposite case and the one burl #206 actually adopts Clay for: four
-# panes across the window, three of them fixed and one taking what is left,
-# recomputed on every frame and every splitter drag, and then re-asserted
-# independently in at least five hit-tests. That is burl #190's bug, and it
-# is the thing a layout engine either owns or does not.
+# `settings_form.cr` is one column of boxes, and a column of boxes hardly
+# needs a layout engine. The pane row is the opposite case: four panes
+# across the window, three of them fixed and one taking what is left,
+# recomputed on every frame and every splitter drag. Done by hand, that
+# arithmetic ends up repeated in every hit-test that needs to know where a
+# pane is. That is the thing a layout engine either owns or does not.
 #
-# This program does **not** touch burl. `BurlLayout` below is a
-# transcription of `App#recompute_layout!` (`ui/src/burl_ui/app.cr`) and of
-# the tree row bands from `app_draw.cr`; clay-cr does not and must not
-# depend on burl.
+# `HandLayout` below is the hand arithmetic: an editor's pane geometry
+# written as integer subtraction, the way an application without a layout
+# engine writes it. The numbers come from a real raylib application, and
+# nothing here depends on it.
 #
 # ## What is being judged, beyond the numbers
 #
-# #212 asks three questions of a spelling, and this file is where two of
-# them get answered by reading rather than by measuring:
+# This file is one of the two call sites the keyword-argument spelling in
+# `sugar.cr` was chosen against (ADR-0001, 2026-08-23 amendment), and it is
+# where two of that decision's questions get answered by reading rather
+# than by measuring:
 #
 #   - **How does a nested three-level tree read?** Root, pane, row band --
 #     which is why the tree pane's rows are here rather than only the four
-#     panes. They are burl's real bands (`band_x`/`band_y`/`band_w` in
-#     `app_draw.cr`), and they make this a three-level tree instead of a
-#     list.
+#     panes. They make this a three-level tree instead of a list.
 #   - **Is a typo a compile error?** Every argument below is a named
 #     argument checked against a signature, and every enum-valued one is a
 #     symbol Crystal autocasts. `child_algn_y: :center` and
@@ -39,11 +37,9 @@
 
 require "../src/clay-cr"
 
-# ------------------------------------------------------- burl's own numbers
-#
-# `ui/src/burl_ui/app.cr`, `app_footer.cr`, `app_context_pane.cr`.
+# ------------------------------------------------- the application's numbers
 
-TREE_PANE_DEFAULT = 380 # INITIAL_TREE_PANE_WIDTH
+TREE_PANE_DEFAULT = 380 # where the splitter starts
 DIVIDER_GAP       =  20 # px between the divider and the body pane's left edge
 CONTEXT_PANE_W    = 170
 FOOTER_H          =  20
@@ -57,8 +53,8 @@ record Rect, x : Float64, y : Float64, w : Float64, h : Float64 do
   end
 end
 
-# `App#recompute_layout!`, transcribed. Every line here is one line there.
-struct BurlLayout
+# The layout by hand: every pane edge is a subtraction from another one.
+struct HandLayout
   getter window_w : Int32
   getter window_h : Int32
   getter tree_pane_width : Int32
@@ -95,7 +91,7 @@ struct BurlLayout
   end
 
   # The four panes as rectangles. The divider is a 1px line drawn at
-  # `@tree_pane_width` (`app_draw.cr:138`) with `DIVIDER_GAP` of air after
+  # `@tree_pane_width` with `DIVIDER_GAP` of air after
   # it, so the pane it occupies is that whole strip -- which is what has to
   # be reserved, and what the body pane's `x` is computed against.
   def panes : Hash(String, Rect)
@@ -107,7 +103,7 @@ struct BurlLayout
     }
   end
 
-  # The tree's selection bands, from `app_draw.cr`'s draw loop:
+  # The tree's selection bands, as a draw loop computes them:
   #   y = (i - scroll_offset) * ROW_HEIGHT + TEXT_TOP, band_y = y - 2
   # with TEXT_TOP = 10, so band `i` starts at `i * 22 + 8` -- which is
   # `PANEL_Y`, the same 8 by a different route.
@@ -118,7 +114,7 @@ end
 
 # ------------------------------------------------------------- the spelling
 #
-# Four panes and the tree's row bands, in the spelling #212 chose. Compare
+# Four panes and the tree's row bands, in the keyword-argument spelling. Compare
 # against the transliteration this replaces -- the same tree pane was:
 #
 #     ClayCR.element(ClayCR.declaration(
@@ -140,17 +136,17 @@ BODY_COLOR    = ClayCR.color(90, 90, 90)
 CONTEXT_COLOR = ClayCR.color(120, 120, 120)
 BAND_COLOR    = ClayCR.color(150, 150, 150)
 
-def clay_pane_row(layout : BurlLayout) : Nil
+def clay_pane_row(layout : HandLayout) : Nil
   # The root is the window's content area -- everything above the footer.
   # `child_gap` is 0 and every gutter is an element, which is the whole
-  # trade: burl's `- DIVIDER_GAP` subtractions become boxes that occupy
+  # trade: the hand layout's `- DIVIDER_GAP` subtractions become boxes that occupy
   # space, so nothing downstream has to re-derive where the space went.
   ClayCR.element(
     id: "Content",
     width: layout.window_w,
     height: layout.content_h,
   ) do
-    # The tree pane, and inside it burl's row bands. `padding` is what
+    # The tree pane, and inside it the row bands. `padding` is what
     # `PANEL_X`/`PANEL_Y` and `panel_w = tree_pane_width - 8` say by hand:
     # 4px either side, 8px down from the top.
     ClayCR.element(
@@ -171,7 +167,7 @@ def clay_pane_row(layout : BurlLayout) : Nil
       end
     end
 
-    # The divider strip: the 1px line plus the air burl leaves after it.
+    # The divider strip: the 1px line plus the air left after it.
     ClayCR.element(
       id: "Divider",
       width: DIVIDER_GAP,
@@ -179,9 +175,9 @@ def clay_pane_row(layout : BurlLayout) : Nil
       background: DIVIDER_COLOR,
     )
 
-    # The body pane is the only thing here that is not a fixed number, in
-    # burl and in Clay both. burl spells it as a subtraction from the
-    # CONTEXT column's left edge; this is the same statement made forwards.
+    # The body pane is the only thing here that is not a fixed number, by
+    # hand and in Clay both. By hand it is a subtraction from the context
+    # column's left edge; this is the same statement made forwards.
     ClayCR.element(
       id: "BodyPane",
       width: ClayCR.grow,
@@ -223,9 +219,8 @@ def clay_rects(context : ClayCR::Context, ids : Array(String)) : Hash(String, Re
   found
 end
 
-# The sizes worth checking, not one. The splitter's own `min: 200, max: 700`
-# are burl's, so both ends are reachable by a real drag; 380 is the default
-# every committed golden was recorded at.
+# The sizes worth checking, not one. The splitter travels from 200 to 700,
+# so both ends are reachable by a real drag; 380 is where it starts.
 CASES = [
   {1280, 800, 380},
   {1280, 800, 200},
@@ -235,7 +230,7 @@ CASES = [
   {1024, 768, 700},
 ]
 
-puts "burl pane row -- Clay layout vs App#recompute_layout!"
+puts "pane row -- Clay layout vs the same layout computed by hand"
 puts
 
 differing = 0
@@ -243,7 +238,7 @@ max_delta = 0.0
 band_checks = 0
 
 CASES.each do |(window_w, window_h, tree_pane_width)|
-  layout = BurlLayout.new(window_w, window_h, tree_pane_width)
+  layout = HandLayout.new(window_w, window_h, tree_pane_width)
 
   clay_panes = {} of String => Rect
   clay_bands = [] of Rect
@@ -285,7 +280,7 @@ CASES.each do |(window_w, window_h, tree_pane_width)|
   end
 
   puts "  #{window_w}x#{window_h}, splitter at #{tree_pane_width} -- content_h #{layout.content_h}, #{layout.visible_rows} rows"
-  puts "    %-13s %-32s %-32s %s" % ["pane", "burl", "clay", ""]
+  puts "    %-13s %-32s %-32s %s" % ["pane", "by hand", "clay", ""]
 
   layout.panes.each do |label, want|
     got = clay_rects_fetch(clay_panes, label)
@@ -300,14 +295,14 @@ CASES.each do |(window_w, window_h, tree_pane_width)|
   # The row bands, all of them, silently unless one differs -- there are up
   # to 48 per case and a table of them would bury the panes above.
   unless clay_bands.size == layout.visible_rows
-    raise "clay produced #{clay_bands.size} row bands, burl draws #{layout.visible_rows}"
+    raise "clay produced #{clay_bands.size} row bands, the hand layout has #{layout.visible_rows}"
   end
   clay_bands.each_with_index do |got, index|
     band_checks += 1
     want = layout.row_band(index)
     next if want == got
     differing += 1
-    puts "    band #{index} DIFFERS: burl #{want} clay #{got}"
+    puts "    band #{index} DIFFERS: by hand #{want} clay #{got}"
   end
   puts "    #{clay_bands.size} row bands, all exact" if differing == 0
   puts
@@ -326,30 +321,30 @@ if differing == 0 && max_delta == 0.0
   puts "  GEOMETRY IS IDENTICAL."
   puts
   puts "  Every pane rectangle and every tree row band Clay computed matches"
-  puts "  what burl computes by hand, at integer pixel values, across the"
-  puts "  splitter's whole travel. This is the surface #206 adopts Clay for,"
-  puts "  and unlike the settings panel it has a grow axis -- so the 0 here"
-  puts "  is not standing on the parity coincidence #190's answer flagged."
+  puts "  the hand arithmetic, at integer pixel values, across the splitter's"
+  puts "  whole travel. Unlike the settings form this surface has a grow"
+  puts "  axis, so the 0 here does not rest on the even-slack coincidence"
+  puts "  that settings_form.cr reports."
 else
   puts "  GEOMETRY DIFFERS -- see the rows marked above."
 end
 
 # ## What this does not cover, stated rather than left to be discovered
 #
-#   - **Degenerate windows.** burl clamps with `{..., 1}.max` in three
-#     places, for a window too narrow to hold the panes. Clay clamps a
-#     starved GROW to 0, not to 1, so the two disagree below roughly
-#     `tree_pane_width + 210`. Neither answer is drawable and burl's
-#     splitter has `max: 700` against a window that can be narrower, so
-#     this is a real divergence at a size nothing renders at. It is not
-#     fixed here because fixing it means picking one, which is burl's
-#     call in #208.
-#   - **Scrolling.** `visible_rows` bands are laid out from index 0; burl
-#     offsets by `@tree_scroll.offset` before drawing. That offset selects
+#   - **Degenerate windows.** The hand layout clamps with `{..., 1}.max`
+#     in three places, for a window too narrow to hold the panes. Clay
+#     clamps a starved GROW to 0, not to 1, so the two disagree below
+#     roughly `tree_pane_width + 210`. Neither answer is drawable, so this
+#     is a real divergence at a size nothing renders at. It is not fixed
+#     here because fixing it means picking one, and that is the
+#     application's call.
+#   - **Scrolling.** `visible_rows` bands are laid out from index 0; a real
+#     tree offsets by its scroll position before drawing. That offset selects
 #     *which* rows occupy the bands, not where the bands are, so the
 #     geometry is the same either way -- but this file lays out the bands,
 #     not the tree.
-#   - **The eight hit-tests.** The point of #206 is that they should ask
+#   - **Hit-testing.** The point of a layout engine is that hit-tests ask
 #     the layout instead of recomputing it. Clay's `Clay_PointerOver` is
-#     ADR-0001's other deliberate deferral and is not bound yet, so this
-#     shows the rectangles agree and says nothing about hit-testing.
+#     bound in `LibClay` but is ADR-0001's other deliberate deferral: no
+#     spec exercises it yet, so this shows the rectangles agree and says
+#     nothing about hit-testing.

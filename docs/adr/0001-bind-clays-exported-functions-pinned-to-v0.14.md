@@ -429,13 +429,13 @@ the adoption a net loss on the one axis it is being made for.
 Two real burl surfaces, written in **every** candidate before choosing,
 and run:
 
-- **The pane row** (`examples/burl_pane_row.cr`) — four panes across the
+- **The pane row** (`examples/pane_row.cr`) — four panes across the
   window, three fixed and one grow, plus the tree's row bands, so the
   tree is three levels deep. Checked against `App#recompute_layout!` at
   six window/splitter combinations: **24 pane rectangles and 218 row
   bands, 0 differing, largest delta 0.0px.** That is a stronger result
   than #190's, because this surface has a grow axis and #190's did not.
-- **The settings panel** (`examples/burl_settings_diff.cr`) — the
+- **The settings panel** (`examples/settings_form.cr`) — the
   surface #193 measured at 0 delta, rewritten in the chosen spelling and
   still 0, so the sugar is provably not a semantic change.
 

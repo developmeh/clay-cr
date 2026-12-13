@@ -1,7 +1,7 @@
-# The three spellings burl #212 rejected, and the measurement that
+# The three spellings ADR-0001 rejected, and the measurement that
 # rejected each one.
 #
-#     nix develop -c crystal run examples/ergonomics_rejected.cr
+#     crystal run examples/ergonomics_rejected.cr
 #
 # ADR-0001's 2026-08-23 amendment quotes the numbers this program prints.
 # It exists so those numbers stay checkable rather than remembered: every
@@ -13,8 +13,8 @@
 # anything -- deleting this file costs the ADR its evidence and costs the
 # library nothing.
 #
-# The two surfaces judged are `examples/burl_pane_row.cr` and
-# `examples/burl_settings_diff.cr`. This file uses the smallest tree that
+# The two surfaces judged are `examples/pane_row.cr` and
+# `examples/settings_form.cr`. This file uses the smallest tree that
 # reproduces each failure, because a failure buried in 52 elements is a
 # demonstration nobody checks.
 
@@ -110,8 +110,8 @@ ClayCR::Context.open(width: 800, height: 600) do |context|
 end
 
 puts
-puts "   8px, silently, from a one-character typo. At burl's MAX_DIFF_PIXELS=0"
-puts "   that is every golden containing the surface."
+puts "   8px, silently, from a one-character typo. To a golden-image test"
+puts "   that allows no differing pixels, that is every image of the surface."
 puts
 puts "   The chosen spelling, for comparison:"
 puts "     ClayCR.element(chld_gap: 8) { }"
@@ -244,7 +244,7 @@ puts "   id property so reintroducing this fails there, not in a golden."
 puts
 puts "   (The chained builder -- ClayCR.build.id(..).width(..) handed to"
 puts "   element -- is NOT disqualified: it never opens anything, so the"
-puts "   `ensure` is untouched, and it reproduced both burl surfaces"
+puts "   `ensure` is untouched, and it reproduced both example surfaces"
 puts "   exactly. It is rejected on cost: an object per element per frame,"
 puts "   for the same information Crystal's named arguments already carry"
 puts "   and already check.)"
@@ -346,7 +346,7 @@ probe_mutate(argument)
 puts "     struct received as a parameter    -> #{argument.inner.n == 1 ? "lands" : "LOST"}"
 
 puts
-puts "   Now burl's settings panel, with the two helpers a real caller"
+puts "   Now the settings form, with the two helpers a real caller"
 puts "   writes: an array of row templates, and a centre! that applies the"
 puts "   shared alignment. Both are on the losing side of that rule."
 puts
@@ -413,7 +413,7 @@ ClayCR::Context.open(width: 1024, height: 768) do |context|
   end
 
   differing = 0
-  puts "   %-12s %-22s %-22s" % ["control", "burl (and candidate A)", "mapped struct"]
+  puts "   %-12s %-22s %-22s" % ["control", "by hand (and candidate A)", "mapped struct"]
   7.times do |row|
     width = CHECKBOX_ROWS.includes?(row) ? 22 : 140
     want = "(190, %d) %dx22" % [60 + row * 26 + 2, width]

@@ -12,7 +12,7 @@ no display and no GPU**.
 ```
 nix develop -c crystal spec                           # 236 examples, 0 failures
 nix develop -c crystal run examples/hello_world.cr
-nix develop -c crystal run examples/burl_pane_row.cr  # 0px against burl's hand math
+nix develop -c crystal run examples/pane_row.cr  # 0px against burl's hand math
 ```
 
 [ADR-0001](docs/adr/0001-bind-clays-exported-functions-pinned-to-v0.14.md)
@@ -216,7 +216,7 @@ nix develop -c ./tools/gen_layout_spec.sh
 ## The burl #190 answer: 0 pixels, and don't adopt it
 
 ```
-nix develop -c crystal run examples/burl_settings_diff.cr
+nix develop -c crystal run examples/settings_form.cr
 ```
 
 burl ticket [#190](https://todo.sr.ht/~ninjapanzer/burl/190) is what
@@ -259,7 +259,7 @@ need a layout engine — but the argument's other half now has a number
 against it too:
 
 ```
-nix develop -c crystal run examples/burl_pane_row.cr
+nix develop -c crystal run examples/pane_row.cr
 ```
 
 The pane row is the surface #190 said Clay would *not* reproduce, because

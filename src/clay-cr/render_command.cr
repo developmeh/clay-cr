@@ -18,9 +18,9 @@
 # plausible `Float32`s no matter what `command_type` says. A renderer
 # with one missing `when` does not crash — it draws a rectangle whose
 # colour is really the first four bytes of a `Clay_StringSlice`, i.e. the
-# low half of a pointer reinterpreted as a float. Against burl's
-# 146-golden `MAX_DIFF_PIXELS=0` acceptance bar that is a diff with no
-# stack trace attached.
+# low half of a pointer reinterpreted as a float. Against a golden-image
+# suite that allows zero differing pixels, that is a diff with no stack
+# trace attached.
 #
 # So the job here is not to make the wrong arm *inconvenient*. It is to
 # make it **unspeakable**. A `ClayCR::TextCommand` has no
@@ -328,7 +328,7 @@ module ClayCR
   #
   # 3. **Frequency, which is what makes the copy affordable.** Item 5's
   #    cost is per word per layout pass. This is per *rendered line*,
-  #    once, after layout is done. For a burl pane that is tens of
+  #    once, after layout is done. For one pane of an editor that is tens of
   #    Strings a frame against thousands of measure calls — two
   #    different orders of magnitude, so importing item 5's conclusion
   #    here would be carrying it past its premise.

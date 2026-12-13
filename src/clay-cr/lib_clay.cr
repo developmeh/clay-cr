@@ -693,8 +693,8 @@ lib LibClay
 
   # -- Deferred: pointer state and scroll ------------------------------
   #
-  # ADR-0001 defers these deliberately -- needed before burl's
-  # hit-testing question is answered, not needed to prove the surface.
+  # ADR-0001 defers these deliberately -- needed before hit-testing can
+  # move into Clay, not needed to prove the surface.
   # They are declared because a `fun` costs nothing until it is called,
   # but **none of them is exercised by the spec suite**, so treat them as
   # transcription that has been read and not run. In particular

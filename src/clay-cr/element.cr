@@ -37,10 +37,10 @@
 # ## This file is the transliteration; the ergonomics sit on top of it
 #
 # ADR-0001 deferred the NamedTuple-vs-builder-vs-mapped-struct question to
-# "after the spike, when there is a real call site to judge against". burl
-# #212 answered it and the answer is `sugar.cr`, **which did not change one
-# line of this file** -- exactly as this paragraph used to predict it
-# would not.
+# "after the spike, when there is a real call site to judge against". The
+# ADR's 2026-08-23 amendment answered it and the answer is `sugar.cr`,
+# **which did not change one line of this file** -- exactly as this
+# paragraph used to predict it would not.
 #
 # What is here is the raw `LibClay::ElementDeclaration` plus
 # **transliterations of Clay's own macros** -- `Sizing.fixed` is
@@ -64,7 +64,7 @@
 #
 # ## A note on nested struct assignment
 #
-# **Corrected 2026-08-23 (burl #212).** This paragraph used to say that
+# **Corrected 2026-08-23.** This paragraph used to say that
 # `decl.layout.padding = ...` "does not do what it looks like", because
 # `decl.layout` returns a copy and the assignment is silently lost. That is
 # wrong for the case it showed -- it lands -- and the truth is more awkward
@@ -90,7 +90,7 @@
 #
 # So `#layout` and `#declaration` still take every field at once, and that
 # is still the reason: whole-value assignment is the one spelling that does
-# not depend on the rule above. burl #212 rejected the mapped-struct
+# not depend on the rule above. ADR-0001 rejected the mapped-struct
 # ergonomics candidate on exactly this, after watching a `centre!(decl)`
 # helper and an array of row templates silently move all seven settings
 # controls two pixels with no error reported -- see ADR-0001's 2026-08-23

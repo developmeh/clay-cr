@@ -3,18 +3,16 @@
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
-  # No flake-parts, and that is a decision rather than an omission. burl
-  # is the reference this was written from and it needs flake-parts
-  # because it is five components in one repo; clay-cr is one flat shard
-  # with one C archive, so a `perSystem` module system would be
-  # scaffolding around a single devShell. Reach for it if this repo ever
-  # grows a second buildable thing.
+  # No flake-parts, and that is a decision rather than an omission.
+  # clay-cr is one flat shard with one C archive, so a `perSystem` module
+  # system would be scaffolding around a single devShell. Reach for it if
+  # this repo ever grows a second buildable thing.
   outputs = { self, nixpkgs }:
     let
-      # x86_64-darwin is deliberately absent for the same reason burl's
-      # flake omits it: nixpkgs-unstable dropped Intel Macs, and listing
-      # an unsupported system fails at *eval*, taking `nix flake check`
-      # down with it rather than just that one build.
+      # x86_64-darwin is deliberately absent: nixpkgs-unstable dropped
+      # Intel Macs, and listing an unsupported system fails at *eval*,
+      # taking `nix flake check` down with it rather than just that one
+      # build.
       systems = [ "x86_64-linux" "aarch64-linux" "aarch64-darwin" ];
       forAllSystems = f:
         nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
@@ -61,10 +59,9 @@
           # would shadow it with a compiler that cannot find libc.
           packages = with pkgs; [ crystal shards gcc gnumake ];
 
-          # Clay needs no LIBRARY_PATH and no C_INCLUDE_PATH, unlike
-          # every C dependency in burl's shells. It has zero dependencies
-          # beyond libc, its header sits in this repo, and the Crystal
-          # binding names `ext/libclay.a` by absolute path rather than
+          # Clay needs no LIBRARY_PATH and no C_INCLUDE_PATH. It has
+          # zero dependencies beyond libc, its header sits in this repo,
+          # and the Crystal binding names `ext/libclay.a` by absolute path rather than
           # resolving it through `-l`. So there is nothing for the
           # linker or the preprocessor to search for, and adding search
           # paths here would only be cargo.
@@ -94,9 +91,7 @@
       checks = forAllSystems (pkgs: {
         # `nix flake check` builds the archive and runs the suite. This is
         # the whole CI story for a shard with no dependencies: shard.yml
-        # declares none, so there is no `shards install` to vendor around
-        # -- which is the entire reason burl's equivalent checks are as
-        # long as they are.
+        # declares none, so there is no `shards install` to vendor around.
         spec = pkgs.stdenv.mkDerivation {
           name = "clay-cr-spec";
           inherit src;
