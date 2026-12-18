@@ -1,0 +1,5 @@
+# GitHub works out a repository's language by counting bytes, and the
+# vendored Clay header is bigger than all of the Crystal here. Marking it
+# vendored takes it out of the count, so the repository reads as Crystal.
+# shards.info finds shards by searching GitHub for Crystal repositories.
+ext/clay.h linguist-vendored
