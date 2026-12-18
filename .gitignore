@@ -2,6 +2,7 @@
 /bin/
 /.shards/
 *.dwarf
+.direnv/
 
 # The MCP registration for `clay-cr.burl` -- `burl-mcp ./clay-cr.burl`,
 # the installed binary and a relative path.
